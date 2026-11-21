@@ -1,0 +1,22 @@
+bus_ip: __ADDRESS__
+bus_port: __PORT__
+rtus:
+- name: RTU
+  ip: 0.0.0.0
+  port: 1502
+  rate: 0.2
+  data:
+  - {unit: 1, file: 4x, start: 1, end: 1000}
+tags:
+  4x001:
+    type: int16
+    data: RTU:1:4x:1
+    init: 10
+  4x002:
+    type: int16
+    data: RTU:1:4x:2
+    init: 20
+  4x003:
+    type: int16
+    data: RTU:1:4x:3
+    init: 30

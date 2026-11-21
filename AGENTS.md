@@ -55,6 +55,7 @@ MUST output single‑line shell commands unless multi‑line is explicitly reque
 - Use the bash alias command `activate` to set the `python` venv
 - use `activate && pytest tests/[file]`
 - add `--cov=pymscada.[module] --cov-report=term-missing -q` for coverage
+- `pytest tests --cov=pymscada --cov-report=term-missing -q > report.coverage`
 
 ## Documentation File Rules (markdown, txt)
 

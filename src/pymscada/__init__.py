@@ -6,6 +6,7 @@ from pymscada.config import Config
 from pymscada.callout import Callout, ALM
 from pymscada.iodrivers.logix_client import LogixClient
 from pymscada.iodrivers.modbus_client import ModbusClient
+from pymscada.iodrivers.modbus_server import ModbusServer
 from pymscada.iodrivers.piapi_client import PIWebAPIClient
 from pymscada.iodrivers.sms import SMS
 from pymscada.iodrivers.witsapi import WitsAPIClient
@@ -22,6 +23,7 @@ __all__ = [
     'Callout', 'ALM',
     'LogixClient',
     'ModbusClient',
+    'ModbusServer',
     'PIWebAPIClient',
     'SMS',
     'WitsAPIClient',

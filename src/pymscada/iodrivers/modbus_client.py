@@ -106,7 +106,7 @@ class Tags:
 
 
 class ModbusClientProtocol(asyncio.Protocol):
-    """Modbus TCP and UDP client."""
+    """Modbus TCP client."""
 
     def __init__(self, process):
         """Modbus client protocol."""
@@ -269,9 +269,11 @@ class ModbusClientConnector:
         elif write.src_type == 'uint16':
             data[write.byte : write.byte + 2] = pack('>H', tag.value)
         elif write.src_type == 'int32':
-            data[write.byte : write.byte + 4] = pack('>i', tag.value)
+            swap = pack('>i', tag.value)
+            data[write.byte : write.byte + 4] = swap[2:4] + swap[0:2]
         elif write.src_type == 'uint32':
-            data[write.byte : write.byte + 4] = pack('>I', tag.value)
+            swap = pack('>I', tag.value)
+            data[write.byte : write.byte + 4] = swap[2:4] + swap[0:2]
         elif write.src_type == 'int64':
             data[write.byte : write.byte + 8] = pack('>q', tag.value)
         elif write.src_type == 'uint64':
@@ -501,17 +503,14 @@ class ModbusClient:
     """Connect to bus on bus_ip:bus_port, serve on ip:port for modbus."""
 
     def __init__(self, bus_ip: str = '127.0.0.1', bus_port: int = 1324,
-                 rtus: dict = {}, tags: dict = {}) -> None:
+                 rtus: list = [], tags: dict = {}) -> None:
         """
         Connect to bus on bus_ip:bus_port.
 
         Makes connections to Modbus PLCs to read and write data.
         Event loop must be running.
         """
-        self.busclient = None
-        if bus_ip is not None:
-            self.busclient = BusClient(bus_ip, bus_port,
-                                       module='Modbus Client')
+        self.busclient = BusClient(bus_ip, bus_port, module='Modbus Client')
         self.connections: list[ModbusClientConnector] = []
         for rtu in rtus:
             connection = ModbusClientConnector(**rtu, tags=Tags(tags))
@@ -519,7 +518,6 @@ class ModbusClient:
 
     async def start(self):
         """Provide a modbus client."""
-        if self.busclient is not None:
-            await self.busclient.start()
+        await self.busclient.start()
         for connection in self.connections:
             await connection.start()

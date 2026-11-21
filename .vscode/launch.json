@@ -147,32 +147,24 @@
             "justMyCode":true
         },
         {
-            "name":"modbus_plc",
-            "type":"debugpy",
-            "request":"launch",
-            "cwd": "",
-            "program":"src/pymscada/demo/modbus_plc.py",
-            "console":"integratedTerminal",
-            "justMyCode":true
-        },
-        {
-            "name":"mbserver",
-            "type":"debugpy",
-            "request":"launch",
-            "cwd": "",
-            "program":"src/pymscada/__main__.py",
-            "args": ["modbusserver", "--verbose"],
-            "console":"integratedTerminal",
-            "justMyCode":true
-        },
-        {
-            "name":"mbclient",
+            "name":"modbusclient",
             "type":"debugpy",
             "request":"launch",
             "cwd": "",
             "program":"src/pymscada/__main__.py",
             "args": ["modbusclient", "--verbose",
                 "--config", "~/ms/yaml/modbusclient.yaml"],
+            "console":"integratedTerminal",
+            "justMyCode":true
+        },
+        {
+            "name":"modbusserver",
+            "type":"debugpy",
+            "request":"launch",
+            "cwd": "",
+            "program":"src/pymscada/__main__.py",
+            "args": ["modbusserver", "--verbose",
+                "--config", "~/ms/yaml/modbusserver.yaml"],
             "console":"integratedTerminal",
             "justMyCode":true
         },
