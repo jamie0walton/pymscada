@@ -577,7 +577,7 @@ class FlapGate(Arc):
     def recalc_flow(self):
         crest = interp(self.position, self.PC_xs, self.PC_ys)
         if self.level > crest:
-            self.flow = interp(self.level - crest, self.HQ_xs, self.HQ_ys)
+            self.flow = interp(self.level, self.HQ_xs, self.HQ_ys)
         else:
             self.flow = 0.0
         if self.flow_write_tag is not None:
