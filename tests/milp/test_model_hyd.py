@@ -285,6 +285,53 @@ def test_tank_weir(tmp_path):
     m.remove_result()
 
 
+def test_tank_weir_costs(tmp_path):
+    """Simple fill / empty tank with fixed flows to check the math."""
+    inflow = TimeSeries(1.0)
+    weir = TimeSeries(0.0)
+    tank = TimeSeries(0.0)
+    model = {
+        'name': 'test',
+        'actual_time': 1522494001,
+        'time_step': 600,
+        'duration': 3600,
+        'logdir': str(tmp_path),
+        'model': {
+            'Inflow': {
+                'type': 'valve',
+                'time_series': inflow,
+                'destination': 'Tank',
+                'state': FIXED
+            },
+            'Tank': {
+                'type': 'storage',
+                'time_series': tank,
+                'LV': [[0.00, 0],
+                       [1.00, 3600]],
+                'costs': [[0.0, 0.5, 1.0],
+                          [[2, 1], [0, 0]]]
+            },
+            'Weir': {
+                'type': 'weir',
+                'time_series': weir,
+                'source': 'Tank',
+                'HQ': [[0.0, 0.0],
+                       [1.0, 10]],
+                'costs': [[0, 10],  # TODO make sure this order is right.
+                          [[0, 1000]]]
+            }
+        }
+    }
+    m = HydraulicModel(model)
+    m.solve_lp()
+    assert tank.values() == pytest.approx([0, 0, 0.0003, 0.166, 0.056, 0.129,
+                                           0.08, 0.113, 0.091], abs=0.001)
+    assert weir.values() == pytest.approx([0, 0, 0, 0.003, 1.659, 0.56, 1.293,
+                                           0.805, 1.13, 0.913], abs=0.001)
+    assert m.lp.solutioncost == pytest.approx(649.089, abs=0.001)
+    m.remove_result()
+
+
 def test_tank_weir_weighted(tmp_path):
     """Simple fill / empty tank with a weighted weir to check the math."""
     # tmp_path = PosixPath('/home/mscada/pymscada/tmp')

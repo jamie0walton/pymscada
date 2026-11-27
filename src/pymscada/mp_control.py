@@ -513,7 +513,7 @@ class MPAnalyser:
             m = HydraulicModel(model, timeout)
             m.solve_lp()
             return
-        config = self.kwargs['print']
+        config = self.kwargs['graph']
         for item in sweep:
             if not isinstance(item['values'], list):
                 item['values'] = [item['values']]
@@ -524,21 +524,41 @@ class MPAnalyser:
             swept['result_dir'] = 'swept'
             title = "Unset"
             first_value = None
+            changes = []
             for item in sweep:
                 values = item['values']
                 value = values[min(index, len(values)) - 1]
                 self.set_path(swept, item['path'], value)
+                changes.append({'path': item['path'], 'value': value})
                 if item is longest:
                     title = f"{item['path']} = {value}"
                     first_value = value
             m = HydraulicModel(swept, timeout)
             m.solve_lp()
+            report = self.kwargs.get('report')
+            if report is not None:
+                series = {}
+                if m.lp.found:
+                    for entry in report['timeseries']:
+                        node, result = entry.split(' ')
+                        series[entry] = m.lp.resultsdict[node][result]
+                record = {
+                    'actual_time': swept['actual_time'],
+                    'sweep_index': index,
+                    'changes': changes,
+                    'found': m.lp.found,
+                    'optimum': m.lp.optimum,
+                    'solutioncost': m.lp.solutioncost,
+                    'timeseries': series,
+                }
+                with (live / report['output_file']).open(
+                        'a', encoding='utf-8') as f:
+                    dump(record, f, sort_keys=False, explicit_start=True)
             if not m.lp.found:
-                raise ValueError(f"no solution for {title}")
+                logging.error(f"no solution for {title}")
+                continue
             self.plot(m.lp.resultsdict, title, first_value, index, config,
                       live)
-            if not config['standard_log_files']:
-                m.remove_result()
 
 
 class MPControl:

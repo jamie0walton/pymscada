@@ -418,7 +418,7 @@ class LpModel():
     def add_sos2_disc(self, xname: str, xval, yname: str, yval):
         """Piecewise linear interpolation limit for discontinuous ranges."""
         if len(xval) - 1 != len(yval):
-            logging.error(f"SOS2 discontinuous {xval} and {yval} arrays invalid")
+            raise ValueError(f"SOS2 discontinuous {xval} and {yval} arrays invalid")
             return
         # create auxiliary variables
         s = []  # fraction through range

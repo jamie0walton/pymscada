@@ -899,6 +899,7 @@ class Weir(Constraint):
             m.lp.add_sos2(volume_name, volumes,
                           self.flow_name(t), self.HQ_ys)
             t_prior = t
+            self.add_limit_costs(m, t)
 
 
 class Generator(Constraint):
