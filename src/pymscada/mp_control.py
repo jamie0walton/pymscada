@@ -432,6 +432,14 @@ class MPAnalyser:
 
     def set_path(self, model: dict, path: str, value):
         """Set the value at '<node> <key>[i]...' in the model."""
+        if path == 'at.end_time':
+            if isinstance(value, str) and value.endswith('h'):
+                model['duration'] = int(value[:-1]) * 3600
+            else:
+                start = model['actual_time']
+                start -= start % model['time_step']
+                model['duration'] = value - start
+            return
         node, ref = path.split(' ', 1)
         key, _, rest = ref.partition('[')
         keys = [key] + [int(i) for i in rest.rstrip(']').split('][') if i]
@@ -519,6 +527,11 @@ class MPAnalyser:
                 item['values'] = [item['values']]
         longest = max(sweep, key=lambda item: len(item['values']))
         count = len(longest['values'])
+        report = self.kwargs.get('report')
+        if report is not None:
+            report_path = live / report['output_file']
+            with report_path.open('w', encoding='utf-8'):
+                pass
         for index in range(1, count + 1):
             swept = deepcopy(model)
             swept['result_dir'] = 'swept'
@@ -535,7 +548,6 @@ class MPAnalyser:
                     first_value = value
             m = HydraulicModel(swept, timeout)
             m.solve_lp()
-            report = self.kwargs.get('report')
             if report is not None:
                 series = {}
                 if m.lp.found:
@@ -551,8 +563,7 @@ class MPAnalyser:
                     'solutioncost': m.lp.solutioncost,
                     'timeseries': series,
                 }
-                with (live / report['output_file']).open(
-                        'a', encoding='utf-8') as f:
+                with report_path.open('a', encoding='utf-8') as f:
                     dump(record, f, sort_keys=False, explicit_start=True)
             if not m.lp.found:
                 logging.error(f"no solution for {title}")
