@@ -23,7 +23,7 @@ def list_history_tags(config_path: str) -> list[str]:
         logging.error(f'History path {history_path} does not exist')
         return []
     tag_names = set()
-    for file_path in history_path.glob('*_*.dat'):
+    for file_path in history_path.glob('*_*.hist'):
         parts = file_path.stem.split('_')
         if len(parts) >= 2 and parts[-1].isdigit():
             tag_name = '_'.join(parts[:-1])

@@ -51,7 +51,7 @@ def t0(history_path):
         tag_0.append(BASE_TIME + time_us, value)
         if time_us in [14, 25, 49]:
             tag_0.flush()
-    (history_path / 'hist_tag_0_10_2.dat').touch()
+    (history_path / 'hist_tag_0_10_2.hist').touch()
     return tag_0
 
 
@@ -96,66 +96,146 @@ def test_standardise_tag():
 
 
 def test_bad_init(tmp_path: Path):
-    """Check initialization, legacy replay, and recovery."""
+    """Check initialization errors."""
     with pytest.raises(TypeError):
         TagHistory('history_type_alias', 'float', str(tmp_path))
     with pytest.raises(FileNotFoundError):
         TagHistory('history_missing_path', float, str(tmp_path / 'missing'))
-    # Reject ambiguous legacy ordering without changing its files.
-    tag = TagHistory('history_order', int, str(tmp_path))
-    first = tmp_path / 'history_order_1.dat'
-    second = tmp_path / 'history_order_2.dat'
-    first.write_bytes(pack('!Qq', 1, 1))
-    second.write_bytes(pack('!Qq', 2, 2))
-    os.utime(first, ns=(1000000000, 1000000000))
-    os.utime(second, ns=(2000000000, 2000000000))
-    assert tag.ordered_files() == [first, second]
+
+
+def test_singleton(tmp_path: Path):
+    """Check repeat construction keeps state and flush_all saves it."""
+    tag = TagHistory('history_single', int, str(tmp_path))
+    tag.append(BASE_TIME, 1)
+    assert TagHistory('history_single', int, str(tmp_path)) is tag
+    assert tag.chunk_idx == ITEM_SIZE
+    TagHistory.flush_all()
+    file = tmp_path / 'history_single_0001.hist'
+    assert file.read_bytes() == pack('!Qq', BASE_TIME, 1)
+
+
+def test_load_legacy(tmp_path: Path):
+    """Replay .dat in filename order whatever the content and mtime."""
+    day = 86400000000
+    t = 10 * day
+    first = tmp_path / 'history_legacy_1.dat'
+    second = tmp_path / 'history_legacy_2.dat'
+    empty = tmp_path / 'history_legacy_3.dat'
+    first.write_bytes(pack('!QqQq', t, 1, t + 1, 2))
+    second.write_bytes(pack('!QqQq', t - day - 1, 9, t + 2, 3) + b'12345')
+    empty.touch()
+    os.utime(first, ns=(2000000000, 2000000000))
     os.utime(second, ns=(1000000000, 1000000000))
-    assert tag.ordered_files() == [first, second]
-    os.utime(first, ns=(3000000000, 3000000000))
-    with pytest.raises(ValueError, match='modification order'):
-        tag.ordered_files()
-    with pytest.raises(ValueError, match='modification order'):
-        tag.reprocess()
-    assert first.read_bytes() == pack('!Qq', 1, 1)
-    assert second.read_bytes() == pack('!Qq', 2, 2)
-    # Replace superseded records while compacting legacy history.
-    tag = TagHistory('history_replay', int, str(tmp_path))
-    first = tmp_path / 'history_replay_1.dat'
-    second = tmp_path / 'history_replay_4.dat'
-    first.write_bytes(pack('!QqQqQq', 1, 1, 2, 2, 3, 3))
-    second.write_bytes(pack('!QqQq', 4, 4, 2, 5))
-    os.utime(first, ns=(1000000000, 1000000000))
-    os.utime(second, ns=(2000000000, 2000000000))
-    tag.reprocess()
-    assert first.read_bytes() == pack('!QqQq', 1, 1, 2, 5)
-    assert not second.exists()
-    # Complete a replacement interrupted during commit.
-    tag = TagHistory('history_recovery', int, str(tmp_path))
-    first = tmp_path / 'history_recovery_1.dat'
-    second = tmp_path / 'history_recovery_4.dat'
-    first.write_bytes(pack('!QqQqQq', 1, 1, 2, 2, 3, 3))
-    second.write_bytes(pack('!QqQq', 4, 4, 2, 5))
-    transaction = tmp_path / '.history_recovery.reprocess'
-    old = transaction / 'old'
-    new = transaction / 'new'
-    old.mkdir(parents=True)
-    new.mkdir()
-    os.link(first, old / first.name)
-    os.link(second, old / second.name)
-    (new / first.name).write_bytes(pack('!QqQq', 1, 1, 2, 5))
-    (transaction / 'ready').touch()
-    first.unlink()
-    tag.recover_reprocessing()
-    assert first.read_bytes() == pack('!QqQq', 1, 1, 2, 5)
-    assert not second.exists()
+    (tmp_path / 'history_replay_1.dat').write_bytes(
+        pack('!QqQqQq', 1, 1, 2, 2, 3, 3))
+    (tmp_path / 'history_replay_4.dat').write_bytes(pack('!QqQq', 4, 4, 2, 5))
+    (tmp_path / 'history_other_1.dat').write_bytes(pack('!Qq', 1, 1))
+    tag_info = {'history_legacy': {'type': 'int'},
+                'history_replay': {'type': 'int'}}
+    history = History(path=str(tmp_path), tag_info=tag_info)
+    expected = pack('!QqQqQq', t, 1, t + 1, 2, t + 2, 3)
+    assert history.hist_tags['history_legacy'].read_bytes() == expected
+    assert history.hist_tags['history_replay'].read_bytes() == pack(
+        '!QqQq', 1, 1, 2, 5)
+    assert list(tmp_path.glob('*.dat')) == []
+    assert (tmp_path / 'history_legacy_0001.hist').exists()
+    history = History(path=str(tmp_path),
+                      tag_info={'history_legacy': {'type': 'int'}})
+    assert history.hist_tags['history_legacy'].read_bytes() == expected
+
+
+def test_load_hist_wins(tmp_path: Path):
+    """Ignore and keep every .dat when any .hist exists."""
+    day = 86400000000
+    t = 10 * day
+    (tmp_path / 'history_mixed_0001.hist').write_bytes(
+        pack('!QqQq', t, 1, t + 1, 2))
+    dat = tmp_path / 'history_mixed_5.dat'
+    dat.write_bytes(pack('!QqQq', t + 1, 5, t + 2, 6))
+    other = tmp_path / 'history_wins_1.dat'
+    other.write_bytes(pack('!Qq', t, 7))
+    history = History(path=str(tmp_path),
+                      tag_info={'history_mixed': {'type': 'int'},
+                                'history_wins': {'type': 'int'}})
+    assert history.hist_tags['history_mixed'].read_bytes() == pack(
+        '!QqQq', t, 1, t + 1, 2)
+    assert history.hist_tags['history_wins'].read_bytes() == b''
+    assert dat.exists()
+    assert other.exists()
+
+
+def test_load_failure(tmp_path: Path):
+    """Keep every .dat and remove all .hist when conversion fails."""
+    dat = tmp_path / 'history_fail_1.dat'
+    dat.write_bytes(pack('!QqQqQqQq', BASE_TIME, 1, BASE_TIME + 1, 2,
+                         BASE_TIME + 2, 3, BASE_TIME + 2, 4))
+    bad = tmp_path / 'history_fail_2.dat'
+    bad.mkdir()
+    with pytest.raises(OSError):
+        History(path=str(tmp_path),
+                tag_info={'history_fail': {'type': 'int'}})
+    assert list(tmp_path.glob('*.hist')) == []
+    assert dat.exists()
+    tag = TagHistory('history_fail', int, str(tmp_path))
+    assert (tag.serial, tag.last_time_us, tag.chunk_idx) == (0, None, 0)
+    bad.rmdir()
+    history = History(path=str(tmp_path),
+                      tag_info={'history_fail': {'type': 'int'}})
+    assert history.hist_tags['history_fail'].read_bytes() == pack(
+        '!QqQqQq', BASE_TIME, 1, BASE_TIME + 1, 2, BASE_TIME + 2, 4)
+    assert not dat.exists()
+
+
+def test_old_logged_once(tmp_path: Path, caplog: pytest.LogCaptureFixture):
+    """Warn once per tag for rejected old records."""
+    tag = TagHistory('history_old', int, str(tmp_path))
+    for i in range(3):
+        tag.append(BASE_TIME - 86401000000 - i, i)
+    assert len([r for r in caplog.records if 'history_old' in r.message]) == 1
+    assert tag.read_bytes() == b''
+
+
+def test_resume(tmp_path: Path):
+    """Repair a torn tail and continue the last file."""
+    (tmp_path / 'history_resume_0001.hist').write_bytes(
+        pack('!QqQq', BASE_TIME, 1, BASE_TIME + 1, 2) + b'12345')
+    empty = tmp_path / 'history_resume_0002.hist'
+    empty.touch()
+    tag = TagHistory('history_resume', int, str(tmp_path))
+    tag.load()
+    assert not empty.exists()
+    assert (tag.serial, tag.last_time_us, tag.value) == (1, BASE_TIME + 1, 2)
+    tag.append(BASE_TIME + 2, 3)
+    tag.flush()
+    assert (tmp_path / 'history_resume_0001.hist').read_bytes() == pack(
+        '!QqQqQq', BASE_TIME, 1, BASE_TIME + 1, 2, BASE_TIME + 2, 3)
+
+
+def test_rewind(tmp_path: Path):
+    """Rewrite forward across files and before the first record."""
+    tag = TagHistory('history_rewind', int, str(tmp_path))
+    for i in range(1, 4):
+        tag.append(BASE_TIME + i, i)
+        tag.flush()
+    assert len(get_tag_hist_files(tmp_path, 'history_rewind')) == 3
+    tag.append(BASE_TIME + 2, 9)
+    tag.flush()
+    files = get_tag_hist_files(tmp_path, 'history_rewind')
+    assert list(files) == [1]
+    assert files[1].read_bytes() == pack(
+        '!QqQq', BASE_TIME + 1, 1, BASE_TIME + 2, 9)
+    tag.append(BASE_TIME + 1, 5)
+    tag.flush()
+    files = get_tag_hist_files(tmp_path, 'history_rewind')
+    assert list(files) == [1]
+    assert files[1].read_bytes() == pack('!Qq', BASE_TIME + 1, 5)
 
 
 def test_right_files(t0: TagHistory, history_path: Path):
     """Check tag_0 and tag_0_10 return different files."""
     t0_files = get_tag_hist_files(history_path, 'hist_tag_0')
     t0_times = [x for x in sorted(t0_files.keys())]
-    assert t0_times == [BASE_TIME, BASE_TIME + 15, BASE_TIME + 26]
+    assert t0_times == [1, 2, 3]
     t0_10_files = get_tag_hist_files(history_path, 'hist_tag_0_10')
     t0_10_times = [x for x in sorted(t0_10_files.keys())]
     assert t0_10_times == [2]
@@ -216,21 +296,6 @@ async def test_read_ranges_forecast(t1: TagHistory, tmp_path: Path):
     assert rd_t == [8, 9]
     assert rd_v == [4.04 + 0.04, 5.04 + 0.04]
     assert t1.read_bytes(start_us=BASE_TIME + 10) == b''
-    # Check replay boundaries and filtering against the retained value.
-    with (tmp_path / 'replay').open('w+b') as stream:
-        for time_us, value in [(1, 1.0), (2, 2.0), (3, 3.0),
-                               (4, 4.0), (2, 5.0)]:
-            assert t1.replay_record(stream, time_us, value, time_us)
-        stream.seek(0)
-        assert stream.read() == pack('!QdQd', 1, 1.0, 2, 5.0)
-        t1.deadband = 0.5
-        assert t1.replay_record(stream, 2, 1.1, 86400000002)
-        stream.seek(0)
-        assert stream.read() == pack('!Qd', 1, 1.0)
-        assert not t1.replay_record(stream, 1, 9.0, 86400000002)
-        stream.seek(0)
-        assert stream.read() == pack('!Qd', 1, 1.0)
-        t1.deadband = None
     # Check corrections spanning files and the live age limit.
     tag = TagHistory('history_live', float, str(tmp_path), deadband=0.5)
     tag.append(BASE_TIME + 1, 1.0)
@@ -255,8 +320,8 @@ async def test_write_history(history_path: Path):
         t1.append(ts + i, math.sin(2 * math.pi * i / 50))
     t1.flush()
     files = [
-        (history_path / f'tag_1_{ts}.dat', 1050496),
-        (history_path / f'tag_1_{ts + 65656}.dat', 14464)
+        (history_path / 'tag_1_0001.hist', 1050496),
+        (history_path / 'tag_1_0002.hist', 14464)
     ]
     try:
         for file, size in files:
@@ -269,7 +334,7 @@ async def test_write_history(history_path: Path):
 @pytest.mark.asyncio()
 async def test_deadband_write_history(history_path: Path):
     """Check that small changes are filtered with deadband."""
-    t1 = TagHistory('tag_1', float, str(history_path), min=-0.99, max=0.99,
+    t1 = TagHistory('tag_2', float, str(history_path), min=-0.99, max=0.99,
                     deadband=0.5)
     ts = BASE_TIME + 1000000
     for i in range(65 * 1024):
@@ -278,8 +343,8 @@ async def test_deadband_write_history(history_path: Path):
         t1.append(ts + i, math.sin(2 * math.pi * i / 50))
     t1.flush()
     files = [
-        (history_path / f'tag_1_{ts}.dat', 210096),
-        (history_path / f'tag_1_{ts + 65656}.dat', 2896)
+        (history_path / 'tag_2_0001.hist', 210096),
+        (history_path / 'tag_2_0002.hist', 2896)
     ]
     try:
         for file, size in files:

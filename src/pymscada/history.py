@@ -2,8 +2,11 @@
 
 History File Structure
 ---------------------
-History files are binary files stored as <tagname>_<time_us>.dat where time_us
-is the microsecond timestamp of the first entry in that file.
+History files are binary files stored as <tagname>_<serial>.hist where serial
+is a zero padded creation counter, the only source of file order.
+Legacy <tagname>_<time_us>.dat files are converted when the folder has no
+.hist file, all or nothing: every .dat is removed only after every tag is
+written.
 
 Each file contains a series of fixed-size records (16 bytes each):
 - For integer tags: 8 bytes timestamp (uint64) + 8 bytes value (int64)
@@ -24,7 +27,6 @@ import atexit
 import logging
 import os
 from pathlib import Path
-import shutil
 from struct import pack, pack_into, unpack_from, error
 import time
 import socket
@@ -37,6 +39,7 @@ ITEM_SIZE = 16  # Q + q, Q or d
 ITEM_COUNT = 1024
 CHUNK_SIZE = ITEM_COUNT * ITEM_SIZE
 FILE_CHUNKS = 6400
+MAX_AGE_US = 86400000000
 
 
 def standardise_tag_info(tagname: str, tag: dict):
@@ -74,30 +77,41 @@ class Request(TypedDict, total=False):  # total so linter understands
     __rta_id__: Optional[int]  # Empty for a change that must be broadcast
 
 
-def get_tag_hist_files(path: Path, tagname: str) -> dict[int, Path]:
-    """Parse path for history files matching tagname."""
-    files_us = {}
-    for file in path.glob(f'{tagname}_*.dat'):
+def get_tag_hist_files(path: Path, tagname: str,
+                       suffix: str = '.hist') -> dict[int, Path]:
+    """Parse path for files matching tagname, keyed by serial or time_us."""
+    files = {}
+    for file in path.glob(f'{tagname}_*{suffix}'):
         parts = file.stem.split('_')
         parts_tag = '_'.join(parts[:-1])
         if parts_tag != tagname or not parts[-1].isdigit():
             continue
-        files_us[int(parts[-1])] = file
-    return files_us
+        files[int(parts[-1])] = file
+    return files
 
 
-class TagHistory():
-    """Efficiently store and serve history for a given tagname."""
+class UniqueTagHistory(type):
+    """Ensure a single TagHistory per tag name."""
 
     __cache: dict[str, 'TagHistory'] = {}
 
-    def __new__(cls, tagname: str, tagtype, path: str, **kwds):
-        """Return existing taghistory if defined."""
+    def __call__(cls, tagname: str, *args, **kwds):
+        """Return existing taghistory without re-initialising it."""
         if tagname not in cls.__cache:
-            tag = super().__new__(cls)
-            tag.__init__(tagname, tagtype, path, **kwds)
-            cls.__cache[tagname] = tag
+            cls.__cache[tagname] = super().__call__(tagname, *args, **kwds)
         return cls.__cache[tagname]
+
+    def flush_all(cls):
+        """Save all in memory history."""
+        for tag in cls.__cache.values():
+            try:
+                tag.flush()
+            except Exception as e:
+                logging.error(f'flush {tag.name} {e}')
+
+
+class TagHistory(metaclass=UniqueTagHistory):
+    """Efficiently store and serve history for a given tagname."""
 
     def __init__(self, tagname: str, tagtype, path: str,
                  min=None, max=None, deadband=None):
@@ -133,31 +147,116 @@ class TagHistory():
         self.chunk: bytearray = bytearray(CHUNK_SIZE)
         self.chunk_idx: int = 0
         self.chunks: int = 0
-        self.file = self.path.joinpath(f'{self.name}_NULL_.dat')
+        self.serial: int = 0
+        self.old_logged = False
+        self.file = None
         self.last_time_us = None
 
-    def ordered_files(self):
-        """Validate the replay order of existing history files."""
+    def file_start_us(self, file: Path):
+        """Return the timestamp of the first record in a history file."""
+        with file.open('rb') as stream:
+            return unpack_from(self.packstr, stream.read(ITEM_SIZE))[0]
+
+    def resume(self):
+        """Rebuild write state from .hist files, repairing the tail."""
         files = get_tag_hist_files(self.path, self.name)
-        previous = None
-        for time_us, file in sorted(files.items()):
-            stat = file.stat()
-            if previous is not None and stat.st_mtime_ns < previous:
-                raise ValueError(f'{file} modification order is inconsistent')
-            previous = stat.st_mtime_ns
-            if stat.st_size % ITEM_SIZE:
-                raise ValueError(f'{file} has an incomplete record')
-            with file.open('rb') as stream:
-                record = stream.read(ITEM_SIZE)
-            if not record or unpack_from(self.packstr, record)[0] != time_us:
-                raise ValueError(f'{file} timestamp does not match filename')
-        return [file for _, file in sorted(files.items())]
+        kept = []
+        for serial, file in sorted(files.items()):
+            size = file.stat().st_size
+            whole = size - size % ITEM_SIZE
+            if whole == 0:
+                file.unlink()
+                continue
+            if whole != size:
+                os.truncate(file, whole)
+            kept.append((serial, file, whole))
+        self.value = None
+        self.last_time_us = None
+        self.chunk_idx = 0
+        self.chunks = 0
+        self.serial = 0
+        self.file = None
+        if not kept:
+            return
+        self.serial, self.file, size = kept[-1]
+        with self.file.open('rb') as stream:
+            stream.seek(size - ITEM_SIZE)
+            self.last_time_us, self.value = unpack_from(
+                self.packstr, stream.read(ITEM_SIZE))
+        self.chunks = (size + CHUNK_SIZE - 1) // CHUNK_SIZE
+        if self.chunks >= FILE_CHUNKS:
+            self.chunks = 0
+
+    def rewind(self, time_us: int):
+        """Erase stored history from time_us forward."""
+        self.flush()
+        files = get_tag_hist_files(self.path, self.name)
+        # Newest first so an interruption leaves an unbroken history.
+        for serial in sorted(files, reverse=True):
+            file = files[serial]
+            if self.file_start_us(file) >= time_us:
+                file.unlink()
+                continue
+            with file.open('r+b') as stream:
+                left = 0
+                right = stream.seek(0, 2) // ITEM_SIZE
+                while left < right:
+                    middle = (left + right) // 2
+                    stream.seek(middle * ITEM_SIZE)
+                    record_us, _ = unpack_from(
+                        self.packstr, stream.read(ITEM_SIZE))
+                    if record_us < time_us:
+                        left = middle + 1
+                    else:
+                        right = middle
+                stream.truncate(left * ITEM_SIZE)
+            break
+        self.resume()
+
+    def warn_old(self, detail: str):
+        """Warn once per tag about rejected old records."""
+        if not self.old_logged:
+            self.old_logged = True
+            logging.warning(f'{self.name} rejected old {detail}, '
+                            'further rejections are not logged')
+
+    def load(self):
+        """Restore write state from .hist files."""
+        self.flush()
+        self.resume()
+
+    def convert(self):
+        """Replay .dat files in filename order into .hist files."""
+        legacy = get_tag_hist_files(self.path, self.name, '.dat')
+        if not legacy:
+            return
+        reference = None
+        kept = 0
+        rejected = 0
+        # Filename order is taken as write order, whatever the content.
+        for _, file in sorted(legacy.items()):
+            data = file.read_bytes()
+            for offset in range(0, len(data) - ITEM_SIZE + 1, ITEM_SIZE):
+                time_us, value = unpack_from(self.packstr, data, offset)
+                if reference is not None and (
+                        time_us < reference - MAX_AGE_US):
+                    rejected += 1
+                    continue
+                reference = time_us
+                self.store(time_us, value)
+                kept += 1
+        self.flush()
+        logging.info(f'{self.name} replayed {len(legacy)} .dat files, '
+                     f'{kept} records')
+        if rejected:
+            self.warn_old(f'records ({rejected} in .dat files)')
 
     def read_bytes(self, start_us: int = 0, end_us: int = -1):
         """Read in partial store on start-up, or read-in older data."""
         resp: bytes = b''
         # find the chunks that cover the time span requested
-        srcs = dict(get_tag_hist_files(self.path, self.name))
+        srcs = {self.file_start_us(file): file for file in
+                get_tag_hist_files(self.path, self.name).values()}
         if self.chunk_idx > 0:
             time_us, _ = unpack_from(self.packstr, self.chunk)
             srcs[time_us] = None
@@ -197,147 +296,6 @@ class TagHistory():
             resp += dat[start:end]
         return resp
 
-    def replay_record(self, stream, time_us, value, reference_us):
-        """Apply one update to an ordered history stream."""
-        if reference_us is not None and time_us < reference_us - 86400000000:
-            logging.warning(f'{self.name} rejected old timestamp {time_us}')
-            return False
-        end = stream.seek(0, 2)
-        left = 0
-        right = end // ITEM_SIZE
-        while left < right:
-            middle = (left + right) // 2
-            stream.seek(middle * ITEM_SIZE)
-            record_us, _ = unpack_from(self.packstr, stream.read(ITEM_SIZE))
-            if record_us < time_us:
-                left = middle + 1
-            else:
-                right = middle
-        end = left * ITEM_SIZE
-        # Discard the superseded future before applying deadband.
-        stream.truncate(end)
-        deadband = self.deadband
-        if self.min is not None and value <= self.min:
-            value = self.min
-            deadband = 0
-        elif self.max is not None and value >= self.max:
-            value = self.max
-            deadband = 0
-        if end:
-            stream.seek(end - ITEM_SIZE)
-            _, previous = unpack_from(self.packstr, stream.read(ITEM_SIZE))
-            if deadband is not None and abs(value - previous) < deadband:
-                return True
-        stream.seek(end)
-        stream.write(pack(self.packstr, time_us, value))
-        return True
-
-    def sync_directory(self, path):
-        """Make directory changes durable."""
-        descriptor = os.open(path, os.O_RDONLY | os.O_DIRECTORY)
-        try:
-            os.fsync(descriptor)
-        finally:
-            os.close(descriptor)
-
-    def recover_reprocessing(self):
-        """Complete or discard an interrupted history replacement."""
-        transaction = self.path / f'.{self.name}.reprocess'
-        if not transaction.exists():
-            return
-        ready = transaction / 'ready'
-        if ready.exists():
-            # Complete a committed replacement before removing its staging.
-            for file in (transaction / 'old').iterdir():
-                (self.path / file.name).unlink(missing_ok=True)
-            self.sync_directory(self.path)
-            for file in (transaction / 'new').iterdir():
-                destination = self.path / file.name
-                destination.unlink(missing_ok=True)
-                os.link(file, destination)
-            self.sync_directory(self.path)
-            ready.unlink()
-            self.sync_directory(transaction)
-        shutil.rmtree(transaction)
-        self.sync_directory(self.path)
-
-    def reprocess(self, incoming=None):
-        """Replay history into a recoverable replacement."""
-        self.recover_reprocessing()
-        if incoming is None:
-            files = self.ordered_files()
-        else:
-            existing = get_tag_hist_files(self.path, self.name)
-            times = sorted(existing)
-            index = 0
-            while index < len(times) and times[index] < incoming[0]:
-                index += 1
-            files = [existing[time_us] for time_us in times[max(0, index-1):]]
-        if not files and incoming is None:
-            return
-        transaction = self.path / f'.{self.name}.reprocess'
-        transaction.mkdir()
-        old = transaction / 'old'
-        new = transaction / 'new'
-        old.mkdir()
-        new.mkdir()
-        for file in files:
-            os.link(file, old / file.name)
-        output = []
-        # Build the replacement without altering the source files.
-        with (transaction / 'data').open('w+b') as data:
-            reference = None
-            for file in files:
-                with file.open('rb') as stream:
-                    while record := stream.read(ITEM_SIZE):
-                        time_us, value = unpack_from(self.packstr, record)
-                        if self.replay_record(data, time_us, value, reference):
-                            reference = time_us
-            if incoming is not None:
-                time_us, value, reference = incoming
-                self.replay_record(data, time_us, value, reference)
-            data.flush()
-            os.fsync(data.fileno())
-            size = data.seek(0, 2)
-            last = None
-            if size:
-                data.seek(size - ITEM_SIZE)
-                last = unpack_from(self.packstr, data.read(ITEM_SIZE))
-            data.seek(0)
-            while record := data.read(ITEM_SIZE):
-                time_us, _ = unpack_from(self.packstr, record)
-                name = f'{self.name}_{time_us}.dat'
-                output.append(name)
-                with (new / name).open('wb') as stream:
-                    stream.write(record)
-                    remaining = FILE_CHUNKS * CHUNK_SIZE - ITEM_SIZE
-                    while remaining:
-                        chunk = data.read(min(CHUNK_SIZE, remaining))
-                        if not chunk:
-                            break
-                        stream.write(chunk)
-                        remaining -= len(chunk)
-                    stream.flush()
-                    os.fsync(stream.fileno())
-        self.sync_directory(new)
-        self.sync_directory(old)
-        # Mark the replacement ready before changing visible history.
-        with (transaction / 'ready').open('wb') as stream:
-            stream.flush()
-            os.fsync(stream.fileno())
-        self.sync_directory(transaction)
-        self.sync_directory(self.path)
-        self.recover_reprocessing()
-        self.last_time_us = last[0] if last else None
-        self.value = last[1] if last else None
-        self.chunks = 0
-        if output:
-            self.file = self.path / output[-1]
-            size = self.file.stat().st_size
-            self.chunks = (size + CHUNK_SIZE - 1) // CHUNK_SIZE
-            if self.chunks >= FILE_CHUNKS:
-                self.chunks = 0
-
     def flush(self):
         """Flush to file, resets chunk pointer to zero."""
         if self.chunk_idx == 0:
@@ -350,14 +308,16 @@ class TagHistory():
     def append(self, time_us: int, value):
         """Append a timestamp(us) and value."""
         reference = int(time.time() * 1000000)
-        if time_us < reference - 86400000000:
-            logging.warning(f'{self.name} rejected old timestamp {time_us}')
+        if time_us < reference - MAX_AGE_US:
+            self.warn_old(f'timestamp {time_us}')
             return
+        self.store(time_us, value)
+
+    def store(self, time_us: int, value):
+        """Store a record, replacing any history from time_us forward."""
         # Replace superseded history before filtering the new value.
         if self.last_time_us is not None and time_us <= self.last_time_us:
-            self.flush()
-            self.reprocess((time_us, value, reference))
-            return
+            self.rewind(time_us)
         deadband = self.deadband
         if self.min is not None and value <= self.min:
             value = self.min
@@ -385,7 +345,9 @@ class TagHistory():
             if self.chunks == FILE_CHUNKS:
                 self.chunks = 0
         if self.chunks == 0 and self.chunk_idx == ITEM_SIZE:
-            self.file = self.path.joinpath(f'{self.name}_{time_us}.dat')
+            self.serial += 1
+            self.file = self.path.joinpath(
+                f'{self.name}_{self.serial:04d}.hist')
 
     def callback(self, tag: TagInt | TagFloat):
         """Append directly from Tag."""
@@ -406,7 +368,7 @@ class History():
         """
         Connect to bus_ip:bus_port, store and provide a value history.
 
-        History files are binary files named <tagname>_<time_us>.dat. On
+        History files are binary files named <tagname>_<serial>.hist. On
         receipt of a request via RTA message, History will send the data
         via rta_tag.value which you can watch with a tag.add_callback.
 
@@ -440,16 +402,33 @@ class History():
             self.hist_tags[tagname] = TagHistory(
                 tagname, tag['type'], path, min=tag['min'], max=tag['max'],
                 deadband=tag['deadband'])
-            try:
-                self.hist_tags[tagname].reprocess()
-            except ValueError as exc:
-                logging.error(f'{tagname} reprocessing stopped: {exc}')
-            self.tags[tagname] = (TagInt(tagname) if tag['type'] is int
+        self.load()
+        for tagname, hist_tag in self.hist_tags.items():
+            self.tags[tagname] = (TagInt(tagname)
+                                  if tag_info[tagname]['type'] is int
                                   else TagFloat(tagname))
-            self.tags[tagname].add_callback(self.hist_tags[tagname].callback)
+            self.tags[tagname].add_callback(hist_tag.callback)
         self.rta = TagBytes(rta_tag)
         self.rta.value = b'\x00\x00\x00\x00\x00\x00'  # rta_id is 0
         self.busclient.add_callback_rta(rta_tag, self.rta_cb)
+
+    def load(self):
+        """Convert .dat files if the folder has no .hist, then resume."""
+        folder = Path(self.path)
+        if not any(folder.glob('*.hist')) and any(folder.glob('*.dat')):
+            try:
+                for hist_tag in self.hist_tags.values():
+                    hist_tag.convert()
+            except Exception:
+                for file in folder.glob('*.hist'):
+                    file.unlink()
+                for hist_tag in self.hist_tags.values():
+                    hist_tag.resume()
+                raise
+            for file in folder.glob('*.dat'):
+                file.unlink()
+        for hist_tag in self.hist_tags.values():
+            hist_tag.load()
 
     def rta_cb(self, request: Request):
         """Respond to bus requests for data to publish on rta."""
@@ -489,12 +468,4 @@ class History():
 @atexit.register
 def flush_all_tags():
     """Try to save all in memory history on shutdown."""
-    tag = None
-    try:
-        for tag in TagHistory.__cache.values():
-            tag.flush()
-    except Exception as e:
-        if tag is not None:
-            logging.error(f'atexit flush {tag.name} {e}')
-        else:
-            logging.error(f'atexit flush {e}')
+    TagHistory.flush_all()
