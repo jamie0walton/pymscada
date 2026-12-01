@@ -356,7 +356,7 @@ class MPCRunner:
             # packed with self.rta.value = pack('>HHH', rta_id, tagid,
             # packtype) + data
             nonlocal waiting_to_fill
-            if len(tag.value) == 6:
+            if tag.value == bytes(6):
                 return
             _, tagid, packtype = unpack('>HHH', tag.value[:6])
             dtag = None
