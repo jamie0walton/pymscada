@@ -356,7 +356,7 @@ class MPCRunner:
             # packed with self.rta.value = pack('>HHH', rta_id, tagid,
             # packtype) + data
             nonlocal waiting_to_fill
-            if len(tag.value) == 6:
+            if tag.value == bytes(6):
                 return
             _, tagid, packtype = unpack('>HHH', tag.value[:6])
             dtag = None
@@ -366,6 +366,7 @@ class MPCRunner:
             if dtag is None:
                 logging.error(f"tag {tagid} not found")
                 return
+            logging.warning(f"Got history for {dtag.name}")
             payload = tag.value[6:]
             if packtype == 1:
                 fmt = '>Qq'
@@ -382,7 +383,7 @@ class MPCRunner:
             for time_us, value in repack_data.items():
                 dtag.times_us.append(time_us)
                 dtag.values.append(value)
-                logging.info(f"adding {dtag.name} {time_us} {value:.2f}")
+                logging.debug(f"adding {dtag.name} {time_us} {value:.2f}")
             waiting_to_fill.remove(dtag.name)
 
         self.history_tag.add_callback(fill_history_cb)
