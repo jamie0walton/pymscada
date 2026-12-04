@@ -954,7 +954,8 @@ class Generator(Constraint):
             raise ValueError(f'{self.name} must have a power time_series.')
         for ti, t in enumerate(m.times):
             power = self.time_series.get(t)
-            self.add_ranges(m, t)
+            if self.state == FREE:
+                self.add_ranges(m, t)
             power = self.range_conform(power)
             if t >= m.set_time and self.state == FREE:
                 t_prior = m.start_time if t == m.set_time else m.times[ti - 1]
