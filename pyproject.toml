@@ -1,6 +1,6 @@
 [project]
 name = "pymscada"
-version = "0.2.11"
+version = "0.2.12"
 description = "Shared tag value SCADA with python backup and Angular UI"
 authors = [
     {name = "Jamie Walton", email = "jamie@walton.net.nz"},
@@ -11,7 +11,6 @@ dependencies = [
     "pymscada-html>=0.2.8",   # www_server
     "PyJWT==1.7.1",
     "cryptography>=43.0.3",
-#    "requests==2.25.1",
     "pycomm3==1.2.16",        # deprecate as no longer maintained
     "zstandard>=0.25.0",
 ]
@@ -37,8 +36,7 @@ test = [
     "flake8>=6.1.0",
     "flake8-docstrings>=1.7.0",
     "pytest-asyncio>=0.21.1",
-    "pytest-cov>=4.1.0",
-#    "pdm==2.28.2",
+    "pytest-cov>=4.1.0"
 ]
 
 [tool.coverage.run]
