@@ -675,7 +675,7 @@ def test_genprofile(tmp_path):
         'name': 'test',
         'actual_time': 1522494300,
         'time_step': 600,
-        'duration': 1200,
+        'duration': 1800,
         'logdir': str(tmp_path),
         'model': {
             'G1': {
@@ -707,12 +707,12 @@ def test_genprofile(tmp_path):
     results = m.lp.resultsdict
     if results is None:
         pytest.fail('results is None')
-    times = list(results['G1']['Power'].keys())[:5]
+    times = list(results['G1']['Power'].keys())[:6]
     g1_power = [results['G1']['Power'][t] for t in times]
     g1_flow = [results['G1']['Flow'][t] for t in times]
-    assert g1_power == pytest.approx([6.8, 6.8, 6.8, 12.0, 6.8])
-    assert g1_flow == pytest.approx([22.2, 22.2, 22.2, 42.7, 22.2])
-    assert m.lp.solutioncost == pytest.approx(46)
+    assert g1_power == pytest.approx([6.8, 6.8, 6.8, 12.0, 6.8, 6.8])
+    assert g1_flow == pytest.approx([22.2, 22.2, 22.2, 42.7, 22.2, 22.2])
+    assert m.lp.solutioncost == pytest.approx(54)
     m.remove_result()
 
 
@@ -760,9 +760,9 @@ def test_gentimeprofile(tmp_path):
     times = list(results['G1']['Power'].keys())[:7]
     g1_power = [results['G1']['Power'][t] for t in times]
     g1_flow = [results['G1']['Flow'][t] for t in times]
-    assert g1_power == pytest.approx([6.8, 6.8, 6.8, 10.0, 12.8, 10.0, 6.8])
-    assert g1_flow == pytest.approx([22.2, 22.2, 22.2, 30.2, 47.7, 30.2, 22.2])
-    assert m.lp.solutioncost == pytest.approx(15.7833333)
+    assert g1_power == pytest.approx([6.8, 6.8, 6.8, 10.0, 12.8, 6.8, 6.8])
+    assert g1_flow == pytest.approx([22.2, 22.2, 22.2, 30.2, 47.7, 22.2, 22.2])
+    assert m.lp.solutioncost == pytest.approx(18.9833333)
     m.remove_result()
 
 
@@ -811,10 +811,10 @@ def test_gentimestep(tmp_path):
     times = list(results['G1']['Power'].keys())[:7]
     g1_power = [results['G1']['Power'][t] for t in times]
     g1_flow = [results['G1']['Flow'][t] for t in times]
-    assert g1_power == pytest.approx([6.8, 6.8, 7, 7, 11, 11, 10])
-    assert g1_flow == pytest.approx([22.2, 22.2, 22.7, 22.7, 36.45, 36.45,
+    assert g1_power == pytest.approx([6.8, 6.8, 7, 7, 11, 10, 10])
+    assert g1_flow == pytest.approx([22.2, 22.2, 22.7, 22.7, 36.45, 30.2,
                                      30.2])
-    assert m.lp.solutioncost == pytest.approx(0)
+    assert m.lp.solutioncost == pytest.approx(1.0)
     m.remove_result()
 
 
@@ -863,7 +863,7 @@ def test_forecast(tmp_path):
         'name': 'test',
         'actual_time': t0 + 1223,
         'time_step': 1800,
-        'duration': 3600,
+        'duration': 5400,
         'logdir': str(tmp_path),
         'model': {
             'G1': {
@@ -953,9 +953,9 @@ def test_twogensemi(tmp_path):
     g2_flow = [results['G2']['Flow'][t] for t in times]
     station = [sum(i) for i in zip(g1_power, g2_power)]
     station_flow = [sum(i) for i in zip(g1_flow, g2_flow)]
-    assert station == pytest.approx([13.6, 13.6, 0.0, 14.0, 22.0])
-    assert station_flow == pytest.approx([44.4, 44.4, 0.0, 45.4, 72.9])
-    assert m.lp.solutioncost == pytest.approx(30.0)
+    assert station == pytest.approx([13.6, 13.6, 0.0, 16.8, 16.8])
+    assert station_flow == pytest.approx([44.4, 44.4, 0.0, 52.4, 52.4])
+    assert m.lp.solutioncost == pytest.approx(110.0)
     m.remove_result()
 
 
@@ -1018,9 +1018,9 @@ def test_twogenonefixed(tmp_path):
     g2_flow = [results['G2']['Flow'][t] for t in times]
     station = [sum(i) for i in zip(g1_power, g2_power)]
     station_flow = [sum(i) for i in zip(g1_flow, g2_flow)]
-    assert station == pytest.approx([13.6, 13.6, 6.8, 14.0, 19.6])
-    assert station_flow == pytest.approx([44.4, 44.4, 22.2, 45.4, 69.9])
-    assert m.lp.solutioncost == pytest.approx(62.0)
+    assert station == pytest.approx([13.6, 13.6, 6.8, 16.8, 16.8])
+    assert station_flow == pytest.approx([44.4, 44.4, 22.2, 52.4, 52.4])
+    assert m.lp.solutioncost == pytest.approx(118.0)
     m.remove_result()
 
 
@@ -1081,8 +1081,8 @@ def test_twogensemi2(tmp_path):
     g1_power = [results['G1']['Power'][t] for t in times]
     g2_power = [results['G2']['Power'][t] for t in times]
     station = [sum(i) for i in zip(g1_power, g2_power)]
-    assert station == pytest.approx([13.6, 13.6, 3.0, 25.6])
-    assert m.lp.solutioncost == pytest.approx(4)
+    assert station == pytest.approx([13.6, 13.6, 10.0, 10.0])
+    assert m.lp.solutioncost == pytest.approx(230)
     m.remove_result()
 
 
@@ -1213,7 +1213,7 @@ def test_gen_ramp_semi_transitions(tmp_path):
     future = [t for t in m.times if t >= m.set_time]
     # on, min, off, off, start, ramp up to 12 (1 MW per step), ramp down
     assert [power[t] for t in future] == pytest.approx(
-        [7.0, 6.8, 0.0, 0.0, 7.0, 8.0, 9.0, 8.0, 7.0])
+        [7.0, 6.8, 0.0, 0.0, 7.0, 8.0, 8.0, 7.0, 7.0])
     m.remove_result()
 
 
@@ -1443,15 +1443,15 @@ def test_lake_endstate(tmp_path):
     station = [sum(i) for i in zip(g1_power, g2_power)]
     assert level == pytest.approx([146.6, 146.600, 146.607, 146.620, 146.633,
                                      146.646, 146.659, 146.672, 146.685, 146.698,
-                                     146.711, 146.723, 146.736, 146.749, 146.758,
-                                     146.746, 146.734, 146.722, 146.710, 146.698,
-                                     146.686, 146.699, 146.712, 146.724, 146.737,
+                                     146.711, 146.723, 146.736, 146.749, 146.761,
+                                     146.749, 146.737, 146.725, 146.713, 146.701,
+                                     146.688, 146.701, 146.714, 146.727, 146.740,
                                      146.75], abs=0.001)
     assert station == pytest.approx([6.8, 6.8, 6.8, 6.8, 6.8, 6.8, 6.8, 6.8,
-                                     6.8, 6.8, 6.8, 6.8, 6.8, 10.616, 25.6,
+                                     6.8, 6.8, 6.8, 6.8, 6.8, 8.34, 25.6,
                                      25.6, 25.6, 25.6, 25.6, 25.6, 6.8, 6.8,
-                                     6.8, 6.8, 6.8, 13.6], abs=0.001)
-    assert m.lp.solutioncost == pytest.approx(115.529, abs=0.001)
+                                     6.8, 6.8, 10.0, 10.0], abs=0.001)
+    assert m.lp.solutioncost == pytest.approx(117.641, abs=0.001)
     m.remove_result()
 
 
@@ -1611,21 +1611,21 @@ def test_lake_bidoffer(tmp_path):
                                   146.61681, 146.6046])
     assert g1_power == pytest.approx([6.8, 11.9, 11.9, 11.9, 11.9, 11.9, 11.9,
                                      6.8, 6.8, 6.8, 6.8, 6.8, 6.8, 9.12437,
-                                     9.12437, 6.8, 12.8, 12.8, 12.8, 12.8,
+                                     9.12437, 11.44875, 12.8, 12.8, 12.8, 12.8,
                                      12.8, 12.8, 12.8, 12.8, 12.8, 12.8])
     assert g1_flow == pytest.approx([22.2, 42.075, 42.075, 42.075, 42.075,
                                     42.075, 42.075, 22.2, 22.2, 22.2, 22.2,
-                                    22.2, 22.2, 28.01093, 28.01093, 22.2,
+                                    22.2, 22.2, 28.01093, 28.01093, 39.25467,
                                     47.7, 47.7, 47.7, 47.7, 47.7, 47.7, 47.7,
                                     47.7, 47.7, 47.7])
     assert g2_power == pytest.approx([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
                                      0.0, 0.0, 0.0, 0.0, 0.0, 9.12437,
-                                     9.12437, 11.44875, 12.8, 12.8, 12.8,
+                                     9.12437, 6.8, 12.8, 12.8, 12.8,
                                      12.8, 12.8, 12.8, 12.8, 12.8, 12.8,
                                      12.8])
     assert g2_flow == pytest.approx([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
                                     0.0, 0.0, 0.0, 0.0, 0.0, 28.01093,
-                                    28.01093, 39.25467, 47.7, 47.7, 47.7,
+                                    28.01093, 22.2, 47.7, 47.7, 47.7,
                                     47.7, 47.7, 47.7, 47.7, 47.7, 47.7, 47.7])
     assert station == pytest.approx([6.8, 11.9, 11.9, 11.9, 11.9, 11.9, 11.9,
                                     6.8, 6.8, 6.8, 6.8, 6.8, 6.8, 18.24875,

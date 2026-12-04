@@ -248,8 +248,8 @@ class HydraulicModel():
                 self.actual_time -= 1  # doesn't matter if off by 10-20 seconds
         self.set_time = self.actual_time + 1
         self.end_time = self.start_time + self.duration
-        if self.end_time < self.set_time:
-            self.end_time = self.set_time
+        if self.end_time <= self.set_time:
+            raise ValueError(f'{self.name} duration too short.')
         # collect a set of times for using in modelling
         time_set = set()
         for t in range(self.start_time, self.end_time, self.time_step):
@@ -960,6 +960,9 @@ class Generator(Constraint):
             if t >= m.set_time and self.state == FREE:
                 t_prior = m.start_time if t == m.set_time else m.times[ti - 1]
                 self.add_ramps(m, t, t_prior)
+                if t == m.times[-1]:
+                    m.lp.add_row(self.power_name(t), -1,
+                                 self.power_name(t_prior), 'E', 0.0)
             if t < m.set_time:
                 m.lp.add_row(self.power_name(t), 'E', power)
             elif self.state == OFF:

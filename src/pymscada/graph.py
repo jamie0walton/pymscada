@@ -534,10 +534,13 @@ class Graph:
     def axes(self):
         return {a.name: a for a in self.lhs_axes + self.rhs_axes}
 
-    def add_trace(self, series, axis, name=None, colour=None):
+    def add_trace(
+        self, series, axis, name=None, colour=None, stepped=True
+    ):
         """Queue a time series, drawn against the y axis called `axis`.
 
-        Without a colour, the next entry of COLORS is used.
+        Without a colour, the next entry of COLORS is used. A stepped trace
+        holds each value until the next time, then steps vertically.
         """
         series = list(series)
         if series and isinstance(series[0][0], (int, float)):
@@ -553,7 +556,7 @@ class Graph:
         axis_object = self.axes[axis]
         if not axis_object.explicit and colour not in axis_object.colours:
             axis_object.colours.append(colour)
-        self.traces.append((series, colour, axis_object))
+        self.traces.append((series, colour, axis_object, stepped))
         if name is not None:
             self.canvas.legend_entries.append((name, colour))
 
@@ -585,8 +588,8 @@ class Graph:
         canvas.draw_box_lines()
         self.draw_x_labels()
         self.draw_y_labels()
-        for series, colour, axis in self.traces:
-            self.draw_trace(series, colour, axis, time_range)
+        for series, colour, axis, stepped in self.traces:
+            self.draw_trace(series, colour, axis, time_range, stepped)
         self.draw_title()
         self.draw_legend(legend_rows)
 
@@ -630,8 +633,8 @@ class Graph:
                 x += GraphCanvas.text_width(name) + canvas.margin
 
     def time_range(self):
-        starts = [series[0][0] for series, _, _ in self.traces]
-        ends = [series[-1][0] for series, _, _ in self.traces]
+        starts = [trace[0][0][0] for trace in self.traces]
+        ends = [trace[0][-1][0] for trace in self.traces]
         return min(starts), max(ends)
 
     def resolve_divisions(self, time_range):
@@ -691,7 +694,7 @@ class Graph:
         )
         self.canvas.draw_vertical_text(x, y, axis.name, axis.colour)
 
-    def draw_trace(self, series, colour, axis, time_range):
+    def draw_trace(self, series, colour, axis, time_range, stepped=False):
         canvas = self.canvas
         start, end = time_range
         t_span = (end - start).total_seconds() or 1
@@ -703,10 +706,20 @@ class Graph:
             for t, v in series
         ]
         for (xa, ya), (xb, yb) in zip(points, points[1:]):
-            canvas.draw_line(
-                xa, ya, xb, yb, colour, clip=canvas.graph_box,
-                smooth=self.smooth,
-            )
+            if stepped:
+                canvas.draw_line(
+                    xa, ya, xb, ya, colour, clip=canvas.graph_box,
+                    smooth=self.smooth,
+                )
+                canvas.draw_line(
+                    xb, ya, xb, yb, colour, clip=canvas.graph_box,
+                    smooth=self.smooth,
+                )
+            else:
+                canvas.draw_line(
+                    xa, ya, xb, yb, colour, clip=canvas.graph_box,
+                    smooth=self.smooth,
+                )
 
     def draw_title(self):
         if self.title:

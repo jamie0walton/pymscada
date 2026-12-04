@@ -431,6 +431,30 @@ class MPAnalyser:
     def __init__(self, **kwargs):
         self.kwargs = kwargs
 
+    def find_path(self, model: dict, path: str):
+        """The container, key and value at '<node> <key>[i]...'."""
+        node, ref = path.split(' ', 1)
+        key, _, rest = ref.partition('[')
+        keys = [key] + [int(i) for i in rest.rstrip(']').split('][') if i]
+        obj = model['model']
+        try:
+            obj = obj[node]
+            for k in keys[:-1]:
+                obj = obj[k]
+            target = obj[keys[-1]]
+        except (IndexError, KeyError, TypeError) as e:
+            print(obj)
+            raise ValueError(f"sweep path {path} not found: {e!r}") from e
+        return obj, keys[-1], target
+
+    def get_path(self, model: dict, path: str):
+        """Get the value at '<node> <key>[i]...' in the model."""
+        if path == 'at.end_time':
+            start = model['actual_time']
+            start -= start % model['time_step']
+            return start + model['duration']
+        return self.find_path(model, path)[2]
+
     def set_path(self, model: dict, path: str, value):
         """Set the value at '<node> <key>[i]...' in the model."""
         if path == 'at.end_time':
@@ -441,22 +465,33 @@ class MPAnalyser:
                 start -= start % model['time_step']
                 model['duration'] = value - start
             return
-        node, ref = path.split(' ', 1)
-        key, _, rest = ref.partition('[')
-        keys = [key] + [int(i) for i in rest.rstrip(']').split('][') if i]
-        obj = model['model']
-        try:
-            obj = obj[node]
-            for k in keys[:-1]:
-                obj = obj[k]
-            target = obj[keys[-1]]
-        except (IndexError, KeyError, TypeError):
-            print(obj)
-            raise
+        obj, key, target = self.find_path(model, path)
         if not isinstance(target, (int, float)):
             print(target)
             raise ValueError(f"sweep path {path} does not resolve to a scalar")
-        obj[keys[-1]] = value
+        obj[key] = value
+
+    def solver_stats(self, m: HydraulicModel):
+        """Key figures from the solver output file, None if not found."""
+        stats: dict = {
+            'Found': m.lp.found,
+            'Optimum': m.lp.optimum,
+            'Cost': m.lp.solutioncost,
+            'Result': m.lp.resultdesc,
+            'Total Wallclock Time': None,
+            'Number of analyzed nodes': None,
+            'Lower Bound in Root': None,
+        }
+        path = m.lp.path.parent / f"{m.lp.path.name}.output"
+        if not path.exists():
+            return stats
+        for line in path.read_text(errors='replace').splitlines():
+            line = line.strip()
+            for name in stats:
+                if line.startswith(name):
+                    value = line[len(name):].lstrip(':')
+                    stats[name] = load(value, Loader=UnsafeLoader)
+        return stats
 
     def plot(self, results: dict, title: str, value, index: int,
              config: dict, live: Path):
@@ -479,11 +514,12 @@ class MPAnalyser:
                 graph.set_y_divisions(value_range)
                 value_range = (min(value_range), max(value_range))
             graph.add_y_axis(
-                name, value_range, side='lhs' if i == 0 else 'rhs'
+                name, value_range,
+                side='lhs' if i < (len(limits) + 1) // 2 else 'rhs'
             )
         graph.set_x_divisions('2 hour')
         for entry in config['timeseries']:
-            node, result = entry.split(' ')
+            node, result, *options = entry.split(' ')
             series = sorted(results[node][result].items())
             if not series:
                 continue
@@ -491,6 +527,7 @@ class MPAnalyser:
                 series,
                 result,
                 node,
+                stepped='Interpolate' not in options,
             )
         name = config['output_file'].format(sweep_value=value,
                                             sweep_index=index)
@@ -526,6 +563,10 @@ class MPAnalyser:
         for item in sweep:
             if not isinstance(item['values'], list):
                 item['values'] = [item['values']]
+            item['values'] = [
+                self.get_path(model, item['path']) if v == '_' else v
+                for v in item['values']
+            ]
         longest = max(sweep, key=lambda item: len(item['values']))
         count = len(longest['values'])
         report = self.kwargs.get('report')
@@ -559,9 +600,7 @@ class MPAnalyser:
                     'actual_time': swept['actual_time'],
                     'sweep_index': index,
                     'changes': changes,
-                    'found': m.lp.found,
-                    'optimum': m.lp.optimum,
-                    'solutioncost': m.lp.solutioncost,
+                    'solver': self.solver_stats(m),
                     'timeseries': series,
                 }
                 with report_path.open('a', encoding='utf-8') as f:

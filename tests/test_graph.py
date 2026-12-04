@@ -491,7 +491,40 @@ def test_traces_default_to_successive_palette_colours():
     graph.add_y_axis("level", (0, 40))
     for _ in range(3):
         graph.add_trace(make_sawtooth(2), "level")
-    assert [colour for _, colour, _ in graph.traces] == gc.COLORS[:3]
+    assert [t[1] for t in graph.traces] == gc.COLORS[:3]
+
+
+def test_stepped_trace_holds_value_then_steps_vertically():
+    start = datetime(2024, 1, 1)
+    series = [(start, 0), (start + timedelta(hours=1), 10),
+              (start + timedelta(hours=2), 0)]
+    graph = Graph(200, 100)
+    graph.add_y_axis("level", (0, 10))
+    graph.add_trace(series, "level", colour=RED, stepped=True)
+    graph.plot()
+    canvas = graph.canvas
+    low, high = canvas.bottom_grid, canvas.top_grid
+    mid_x = canvas.grid_x_at(0.5)
+    red = {
+        (i % canvas.width, i // canvas.width)
+        for i, p in enumerate(canvas.pixels) if p == RED
+    }
+    assert (canvas.grid_x_at(0.25), low) in red
+    assert (canvas.grid_x_at(0.75), high) in red
+    assert all((mid_x, y) in red for y in range(high, low + 1))
+    assert (canvas.grid_x_at(0.25), high) not in red
+
+
+def test_unstepped_trace_is_interpolated():
+    start = datetime(2024, 1, 1)
+    series = [(start, 0), (start + timedelta(hours=1), 10)]
+    graph = Graph(200, 100)
+    graph.add_y_axis("level", (0, 10))
+    graph.add_trace(series, "level", colour=RED, stepped=False)
+    graph.plot()
+    canvas = graph.canvas
+    mid = (canvas.grid_x_at(0.5), canvas.grid_y_at(0.5))
+    assert canvas.pixels[mid[1] * canvas.width + mid[0]] == RED
 
 
 def test_create_image_png():
