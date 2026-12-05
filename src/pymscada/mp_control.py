@@ -32,7 +32,9 @@ GOOD = 1
 BAD = 2
 
 # OFF = 0 also needed
-CAPTURE = 1
+CAPTURE_LAST = 1
+CONTINUOUS = 2
+WIPE = 3
 
 
 def find_matching_key_values(key: str, tree):
@@ -202,7 +204,7 @@ class MPCRunner:
 
     def capture_callback(self, tag: TagInt):
         """Callback for the capture tag."""
-        if tag.value == CAPTURE:
+        if tag.value == CAPTURE_LAST:
             self.queue.put_nowait({'action': 'capture',
                                    'reason': 'Operator request save'})
 
@@ -317,6 +319,8 @@ class MPCRunner:
                 self.solver_running = False
                 if self.control_tag.value == RUNNING:
                     self.control_tag.value = TIMED_RUN
+                if self.capture_tag.value == CONTINUOUS:
+                    self.capture_result()
             elif msg['action'] == 'capture':
                 self.capture_result()
                 self.capture_tag.value = OFF
