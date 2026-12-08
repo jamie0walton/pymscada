@@ -5,7 +5,7 @@
 groups = ["default", "test"]
 strategy = ["inherit_metadata"]
 lock_version = "4.5.0"
-content_hash = "sha256:d80ad27620733f33f24ea7c07160cf75ca4e170cdb7eaf6cb060b5b41c92ecd7"
+content_hash = "sha256:e17471903c5a60b3ee89f02c8cbc6d292e1be37bec522619d37cc26c4dc05a7f"
 
 [[metadata.targets]]
 requires_python = ">=3.9"
@@ -1201,13 +1201,13 @@ files = [
 
 [[package]]
 name = "pymscada-html"
-version = "0.2.8"
+version = "0.2.9"
 requires_python = ">=3.9"
 summary = "Angular single page application html files served by pymscada."
 groups = ["default"]
 files = [
-    {file = "pymscada_html-0.2.8-py3-none-any.whl", hash = "sha256:2e91ab5279d0e2fcc4a0baa6478afabf5ce73325d2b4a70bd25655b342ae32b9"},
-    {file = "pymscada_html-0.2.8.tar.gz", hash = "sha256:9fd193c764940abf03a28a97084a636d3ca185e64093c53e58b8e07963a46015"},
+    {file = "pymscada_html-0.2.9-py3-none-any.whl", hash = "sha256:838d48ee75f6564e1298f9a94a65a865b3f44e98ea2786f65d29cc0750e9852c"},
+    {file = "pymscada_html-0.2.9.tar.gz", hash = "sha256:0d471d5fb49865e9188b7007512764d07f4c43b28ebcfb1f60b098f35c432780"},
 ]
 
 [[package]]

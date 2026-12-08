@@ -60,9 +60,10 @@ class WSHandler():
 
     def __init__(self, ws: web.WebSocketResponse, pages: dict,
                  tag_info: dict[str, Tag], do_rta, interface: Interface,
-                 config: dict):
+                 config: dict, ip: str):
         """Create callbacks to monitor tag values."""
         self.ws = ws
+        self.ip = ip
         self.pages = pages
         self.tag_info = tag_info
         self.config = config
@@ -71,7 +72,7 @@ class WSHandler():
         self.queue = asyncio.Queue()
         self.do_rta = do_rta
         self.rta_id = self.ids.pop()
-        logging.info(f'websocket id {self.rta_id}')
+        logging.warning(f'websocket id {self.rta_id} connected {self.ip}')
         self.interface = interface
 
     def __del__(self):
@@ -90,8 +91,9 @@ class WSHandler():
                     # logging.debug(f'{self.rta_id} as json {message}')
                     await self.ws.send_json(message)
         except asyncio.CancelledError:
-            logging.warning(f'{self.rta_id}: send queue error, close '
-                            f'{self.ws.exception()}')
+            pass
+        except ConnectionError as e:
+            logging.warning(f'{self.rta_id}: send queue closed {e}')
 
     def publish(self, tag: Tag):
         """
@@ -210,7 +212,18 @@ class WSHandler():
                 time_us = int(time.time() * 1e6)
                 bus = None
                 if action == 'set':  # pc.CMD_SET
-                    self.tag_by_name[tagname].value = value, time_us, bus
+                    logging.warning(f'{self.rta_id}: {self.ip} set '
+                                    f'{tagname} {value}')
+                    tag = self.tag_by_name.get(tagname)
+                    if tag is None:
+                        logging.warning(f'{self.rta_id}: set {tagname} '
+                                        'rejected, not subscribed')
+                    else:
+                        try:
+                            tag.value = value, time_us, bus
+                        except TypeError as e:
+                            logging.warning(f'{self.rta_id}: set {tagname} '
+                                            f'rejected, {e}')
                 elif action == 'rta':  # pc.CMD_RTA
                     if 'File' in value:
                         file = await anext(self.ws)
@@ -326,11 +339,16 @@ class WwwServer:
     async def websocket_handler(self, request: web.Request):
         """Wait for connections. Create a new one each time."""
         peer = request.transport.get_extra_info('peername')
-        logging.info(f"WS from {peer}")
+        ip = peer[0]
+        if ip in ('127.0.0.1', '::1'):
+            forwarded = request.headers.get('X-Forwarded-For')
+            if forwarded:
+                ip = forwarded.split(',')[-1].strip()  # last is proxy-added
+        logging.info(f"WS from {peer} client {ip}")
         ws = web.WebSocketResponse(max_msg_size=0)  # disables max message size
         await ws.prepare(request)
         await WSHandler(ws, self.pages, self.tag_info, self.busclient.rta,
-                        self.interface, self.config).connection_active()
+                        self.interface, self.config, ip).connection_active()
         await ws.close()
         logging.info(f"WS closed {peer}")
         return ws

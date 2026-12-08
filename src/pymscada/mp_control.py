@@ -272,11 +272,12 @@ class MPCRunner:
     def capture_result(self):
         """Capture model result files with timestamp."""
         y, mo, d, h, m, s = time.localtime()[:6]
-        time_dir = f"{y}-{mo:02d}-{d:02d} {h:02d}:{m:02d}:{s:02d}"
+        day_dir = f"{y}-{mo:02d}-{d:02d}"
+        time_dir = f"{h:02d}:{m:02d}:{s:02d}"
         pp = Path(self.log_dir) / 'live'
-        tp = Path(self.log_dir) / time_dir
+        tp = Path(self.log_dir) / day_dir / time_dir
         try:
-            tp.mkdir()
+            tp.mkdir(parents=True)
         except FileExistsError:
             logging.info(f"directory {tp} already exists, ignore request")
             return
