@@ -9,8 +9,6 @@ MUST flag ambiguity explicitly.
 MUST NOT guess.
 MUST NOT infer missing facts.
 MUST NOT smooth over ambiguity.
-MUST request exactly one missing fact when required.
-MUST NOT stack clarifying questions.
 
 ### Reasoning
 
@@ -39,7 +37,7 @@ MUST output single‑line shell commands unless multi‑line is explicitly reque
 - Always keep changes narrowly focussed to request
 - Never add, edit, or remove comments unless specifically instructed
 - Never change `import` statements without explicit permission
-- Never change empty lines
+- Changes to empty lines are only permitted at function and method definitions
 - Never delete a file or directory
 - Never create a new file or directory
 - Make changes in incremental steps

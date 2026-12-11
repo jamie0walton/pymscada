@@ -426,6 +426,50 @@ def test_tank_low_weir(tmp_path):
     m.remove_result()
 
 
+def test_river_interval_volume(tmp_path):
+    history = {-1000: 2.0, -300: 4.0, 240: 6.0,
+               1800: 8.0, 3600: 10.0}
+    model = {
+        'name': 'test',
+        'actual_time': 240,
+        'time_step': 1800,
+        'duration': 5400,
+        'logdir': str(tmp_path),
+        'model': {
+            'Inflow': {
+                'type': 'valve',
+                'time_series': TimeSeries(history),
+                'destination': 'Upstream',
+                'state': FIXED
+            },
+            'Upstream': {'type': 'summing'},
+            'River': {
+                'type': 'river',
+                'time_series': TimeSeries(history),
+                'source': 'Upstream',
+                'destination': 'Tank',
+                'delay': 900
+            },
+            'Tank': {
+                'type': 'storage',
+                'time_series': TimeSeries(0.1),
+                'LV': [[0.0, 0], [1.0, 1000000]],
+                'setpoint': 0.5,
+                'lowcost': 1
+            }
+        }
+    }
+    m = HydraulicModel(model)
+    m.solve_lp()
+    volumes = m.lp.resultsdict['Tank']['Volume']
+    assert volumes[240] == pytest.approx(100000)
+    assert volumes[241] == pytest.approx(100002)
+    assert volumes[1800] == pytest.approx(106840)
+    assert volumes[3600] == pytest.approx(119440)
+    assert volumes[5400] == pytest.approx(135640)
+    m.remove_result()
+
+
 def test_tank_fixed_river(tmp_path):
     """Simple fill / empty tank with fixed flows and river delay."""
     inflow = TimeSeries({
@@ -495,16 +539,16 @@ def test_tank_fixed_river(tmp_path):
 # set    1522494301  6      8       1       500007
 #        1522494600  6      7       1       502100
 #        1522495200  6      7       1       505700
-#        1522495800  6      6       1       509300
-# end    1522496400  6      6       1       512300
+#        1522495800  6      6       1       509000
+# end    1522496400  6      6       1       512000
     assert inflow.times() == [1522492200, 1522492800, 1522493400, 1522494000,
                               1522494300, 1522494301, 1522494600, 1522495200,
                               1522495800, 1522496400]
     assert inflow.values() == [9, 8, 7, 7, 6, 6, 6, 6, 6, 6]
-    assert tank.values() == [0.5, 0.5, 0.500007, 0.5021, 0.5057, 0.5093,
-                             0.5123]
+    assert tank.values() == pytest.approx(
+        [0.5, 0.5, 0.500007, 0.5021, 0.5057, 0.509, 0.512], abs=0.00000001)
     assert outflow.values() == [1, 1, 1, 1, 1, 1, 1, 1]
-    assert m.lp.solutioncost == 29507
+    assert m.lp.solutioncost == pytest.approx(28907, abs=0.001)
     m.remove_result()
 
 
@@ -1310,13 +1354,16 @@ def test_valveriverlake(tmp_path):
     times = sorted(results['Upper']['Flow_in'].keys())
     upperin = get_samples(m, 'Upper', 'Flow_in', times)
     upperout = get_samples(m, 'Upper', 'Flow_out', times)
+    average = get_samples(m, 'Upper', 'AverageFlow_out', times)
     lakewl = get_samples(m, 'Lake_Aniwhenua', 'Level', times)
     assert upperin == [14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14]
     assert upperout == [None, 5, 5, 6, 7, 7, 14, 14, 14, 14, 14, 14, 14]
+    assert average == pytest.approx([None, 5, 5, 6, 7, 11.783333,
+                                     14, 14, 14, 14, 14, 14, 14])
     assert lakewl == pytest.approx([None, 146.33, 146.33, 146.33125, 146.33343,
-                                   146.33599, 146.33854, 146.34365, 146.34876,
-                                   146.35386, 146.35897, 146.36407, 146.36918])
-    assert m.lp.solutioncost == pytest.approx(6.611102)
+                                   146.33599, 146.34029, 146.34539, 146.35050,
+                                   146.35561, 146.36071, 146.36582, 146.37092])
+    assert m.lp.solutioncost == pytest.approx(6.591012)
     m.remove_result()
 
 
@@ -1912,6 +1959,14 @@ def test_lake_minflow(tmp_path):
                                            30.0, 30.0, 30.0, 30.0, 30.0, 30.0,
                                            30.0, 30.0, 30.0, 30.0, 30.0, 30.0,
                                            30.0, 30.0])
+    assert results['Lower']['AverageFlow_out'][1522495800] == \
+        pytest.approx(2.5)
+    assert results['System_Outflow']['AverageFlow_in'][1522495800] == \
+        pytest.approx(2.5)
+    assert results['System_Outflow']['AverageFlow_out'][1522496400] == \
+        pytest.approx(2.5)
+    assert results['System_Outflow']['AverageFlow_out'][1522494600] == \
+        pytest.approx((301 * 7 + 299 * 2.5) / 600)
     assert m.lp.solutioncost == pytest.approx(137500351.2)
     m.remove_result()
 
@@ -2186,6 +2241,7 @@ def test_lake_bid_minflow_match(tmp_path):
                 'state': FREE,
                 'source': 'Lake_Aniwhenua',
                 'ranges': [
+                    [0.0],
                     [6.8, 12.8]
                 ],
                 'PQ': PQ

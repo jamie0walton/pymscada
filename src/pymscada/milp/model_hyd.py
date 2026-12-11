@@ -453,8 +453,14 @@ class Constraint():
     def inflow_name(self, time):
         return f"{self.name}__Flow_in__{time}"
 
+    def average_inflow_name(self, time):
+        return f"{self.name}__AverageFlow_in__{time}"
+
     def outflow_name(self, time):
         return f"{self.name}__Flow_out__{time}"
+
+    def average_outflow_name(self, time):
+        return f"{self.name}__AverageFlow_out__{time}"
 
     def power_name(self, time):
         return f"{self.name}__Power__{time}"
@@ -528,19 +534,28 @@ class Summing(Constraint):
     def create_lp(self, m: HydraulicModel):
         for t in m.times:
             flows = []
+            averages = []
             for flow in self.inflows:
                 if m.model[flow].type == 'river':
                     flows.append(m.model[flow].outflow_name(t))
+                    averages.append(m.model[flow].average_outflow_name(t))
                 else:
                     flows.append(m.model[flow].flow_name(t))
+                    averages.append(m.model[flow].flow_name(t))
             for flow in self.outflows:
                 if m.model[flow].type == 'river':
                     flows.append(-1.0)
                     flows.append(m.model[flow].inflow_name(t))
+                    averages.append(-1.0)
+                    averages.append(m.model[flow].average_inflow_name(t))
                 else:
                     flows.append(-1.0)
                     flows.append(m.model[flow].flow_name(t))
+                    averages.append(-1.0)
+                    averages.append(m.model[flow].flow_name(t))
             m.lp.add_row(flows, 'E', 0.0)
+            if any(m.model[flow].type == 'river' for flow in self.outflows):
+                m.lp.add_row(averages, 'E', 0.0)
 
 
 class Storage(Constraint):
@@ -608,7 +623,7 @@ class Storage(Constraint):
                     inflow = m.model[flow]
                     flows.append(dt)
                     if inflow.type == 'river':
-                        flows.append(inflow.outflow_name(t_prior))
+                        flows.append(inflow.average_outflow_name(t_prior))
                     else:
                         flows.append(inflow.flow_name(t_prior))
                 for flow in self.outflows:
@@ -732,30 +747,50 @@ class River(Constraint):
         return super().inflow_name(time)
 
     def validation_check(self, m: HydraulicModel):
-        if self.delay % m.time_step != 0:
-            raise ValueError(
-                f'{self.name} delay must be a multiple of time_step.')
+        if self.delay < 0:
+            raise ValueError(f'{self.name} delay must not be negative.')
 
     def create_lp(self, m: HydraulicModel):
+        if self.time_series is None:
+            raise ValueError(f'{self.name} must have a flow time_series.')
         # work from the outflow time
-        for t in m.times:
+        for index, t in enumerate(m.times):
             if t < m.actual_time:
                 continue
             t_prev = t - self.delay
-            if t == m.set_time:
-                t_prev = m.actual_time - self.delay
             # a future that depends on the actual_time should be set_time
             # so that a control action can make a difference.
-            if t_prev == m.actual_time:
-                t_prev = m.set_time
+            t_next = (m.times[index + 1] if index + 1 < len(m.times)
+                      else t + 1)
+            end = t_next - self.delay
+            duration = t_next - t
+            times = {t_prev, end}
+            times.update(value for value in self.time_series.times()
+                         if t_prev < value < end and value < m.set_time)
+            times.update(value for value in m.times
+                         if t_prev < value < end and value >= m.set_time)
+            times = sorted(times)
+            row = [1.0, self.average_outflow_name(t)]
+            history = 0.0
+            for start, stop in zip(times, times[1:]):
+                weight = (stop - start) / duration
+                if start < m.set_time:
+                    history += weight * self.time_series.get(start)
+                else:
+                    source = bisect.bisect_right(m.times, start) - 1
+                    name = self.average_inflow_name(m.times[source])
+                    row.extend([-weight, name])
+            m.lp.add_row(row, 'E', history)
+            if self.source is None or m.model[self.source].type != 'summing':
+                m.lp.add_row(self.average_inflow_name(t), -1,
+                             self.inflow_name(t), 'E', 0.0)
             if t_prev < m.set_time:
-                if self.time_series is None:
-                    raise ValueError(f'{self.name} must have a flow time_series.')
                 m.lp.add_row(self.outflow_name(t), 'E',
                              self.time_series.get(t_prev))
             else:
+                source = bisect.bisect_right(m.times, t_prev) - 1
                 m.lp.add_row(self.outflow_name(t), -1,
-                             self.inflow_name(t_prev), 'E', 0.0)
+                             self.inflow_name(m.times[source]), 'E', 0.0)
             # if t == m.set_time:
             #     m.lp.add_between(self.inflow_name(t),
             #                      self.inflow_name(t_prev),
