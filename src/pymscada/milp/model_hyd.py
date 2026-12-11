@@ -776,8 +776,10 @@ class Valve(Constraint):
         self.ramp_up = None  # m3/s per hour
         self.ramp_down = None  # m3/s per hour
         self.ramp_cost = None  # cost per m3/s over a ramp, None is hard
+        self.cost = None  # cost per m3/s hour of flow
         super().__init__(**kwargs)
-        if self.flow is None and self.time_series is None:
+        if self.flow is None and self.time_series is None and \
+                self.state != FREE:
             raise ValueError(f'{self.name} must have a flow time_series.')
 
     def default_name(self, time):
@@ -807,11 +809,14 @@ class Valve(Constraint):
             elif self.time_series is not None:
                 flow = self.time_series.get(t)
             else:
-                raise ValueError(f'{self.name} must have a flow time_series')
+                flow = None
         # TODO work out how to handle negatives.
-            if flow < 0.001:
+            if flow is not None and flow < 0.001:
                 flow = 0.0
-            if t <= m.actual_time:
+            if self.cost is not None and ti + 1 < len(m.times):
+                dt = (m.times[ti + 1] - t) / 3600
+                m.add_cost((self.cost * dt, self.flow_name(t)))
+            if flow is not None and t <= m.actual_time:
                 m.lp.add_row(self.flow_name(t), 'E', flow)
             elif self.state == OFF:
                 m.lp.add_row(self.flow_name(t), 'E', 0)
