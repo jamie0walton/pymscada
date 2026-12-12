@@ -43,11 +43,10 @@ class BusClient:
     """
 
     def __init__(self, ip: str | None = '127.0.0.1', port: int | None = 1324,
-                 tag_info=None, module: str = '_unset_'):
+                 module: str = '_unset_'):
         """Create bus server."""
         self.ip = ip
         self.port = port
-        self.tag_info = tag_info
         self.module = module
         self.reader = None
         self.writer = None
@@ -202,16 +201,6 @@ class BusClient:
         tag = self.tag_by_id[tag_id]
         if cmd == pc.COMMAND.SET:
             if value is None:
-                try:
-                    if self.tag_info is None:
-                        return
-                    data = self.tag_info[tag.name]['init']
-                    time_us = int(time.time() * 1e6)
-                    bus_id = None  # needed to pub to connected webclients
-                    tag.set_value(data, time_us, bus_id)
-                    logging.warning(f'{tag.name} init value {data}')
-                except KeyError:
-                    pass
                 return
             tag.set_packed_value(value, time_us, id(self))
         elif cmd == pc.COMMAND.RTA:

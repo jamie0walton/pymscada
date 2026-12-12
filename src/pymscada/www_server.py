@@ -294,8 +294,7 @@ class WwwServer:
         if not isinstance(www_tag, str) or not www_tag:
             raise ValueError('www_tag must be a non-empty string')
 
-        self.busclient = BusClient(bus_ip, bus_port, tag_info,
-                                   module='WWW Server')
+        self.busclient = BusClient(bus_ip, bus_port, module='WWW Server')
         self.ip = ip
         self.port = port
         self.get_path = get_path
