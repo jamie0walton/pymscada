@@ -97,6 +97,7 @@ class HydraulicModel():
      - accumulator  integrates a source over time
      - end_state    final state of the model
      - forecast     adds costs given a pre-known forecast time series
+     - average      cost on the mean of an element differing from a target
     """
 
     def __init__(self, config, timeout=30):
@@ -223,6 +224,8 @@ class HydraulicModel():
             self.model[name] = EndState(name=name, **e)
         elif e['type'] == 'forecast':
             self.model[name] = Forecast(name=name, **e)
+        elif e['type'] == 'average':
+            self.model[name] = Average(name=name, **e)
         else:
             logging.critical(f"{name} type {e['type']} does not exist")
 
@@ -1684,3 +1687,42 @@ class Forecast(Constraint):
         for target, cost, total in averages.values():
             self.add_soft(m, m.times[-1], total, 'E',
                           target * sum(total[0::2]), cost)
+
+
+class Average(Constraint):
+    """
+    Cost proportional to the mean of element differing from setpoint.
+
+    The mean is time weighted from set_time to end_time. Shortfall and
+    surplus are both charged at cost per unit of difference.
+    """
+
+    def __init__(self, **kwargs):
+        """Inherits from Constraint."""
+        self.name = ''
+        self.cost = 1.0
+        self.element: str = ''
+        super().__init__(**kwargs)
+        if not self.element:
+            raise ValueError(f'{self.name} must have an element.')
+        if self.setpoint is None:
+            raise ValueError(f'{self.name} must have a setpoint.')
+
+    def default_name(self, time):
+        return f"{self.name}__Avg__{time}"
+
+    def create_lp(self, m: HydraulicModel):
+        element = m.model[self.element]
+        total = []
+        for t, t_next in zip(m.times, m.times[1:]):
+            if t < m.set_time:
+                continue
+            total += [(t_next - t) / 3600, element.default_name(t)]
+        t = m.times[-1]
+        mean = self.default_name(t)
+        c1 = m.lp.get_unique_var(self.name, t)
+        c2 = m.lp.get_unique_var(self.name, t)
+        m.lp.add_row(total, -sum(total[0::2]), mean, 'E', 0.0)
+        m.lp.add_row(mean, c1, -1.0, c2, 'E', self.setpoint)
+        m.add_cost((self.cost, c1))
+        m.add_cost((self.cost, c2))

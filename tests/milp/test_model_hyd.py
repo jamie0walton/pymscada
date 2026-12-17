@@ -938,6 +938,44 @@ def test_forecast(tmp_path):
     m.remove_result()
 
 
+@pytest.mark.parametrize('state, avg, mean, solutioncost', [
+    (FREE, {'setpoint': 9.0, 'cost': 100}, 9.0, 0.0),
+    (FIXED, {'setpoint': 9.0, 'cost': 100}, 10.0, 100.0),
+    (FIXED, {'setpoint': 9.0, 'cost': 50}, 10.0, 50.0),
+    (FIXED, {'setpoint': 4.0, 'cost': 10}, 10.0, 60.0),
+    (FIXED, {'setpoint': 12.0, 'cost': 10}, 10.0, 20.0),
+])
+def test_average(tmp_path, state, avg, mean, solutioncost):
+    """Average targets the time weighted mean from set_time."""
+    t0 = 1522494000
+    model = {
+        'name': 'test',
+        'actual_time': t0 + 1223,
+        'time_step': 1800,
+        'duration': 5400,
+        'logdir': str(tmp_path),
+        'model': {
+            'G1': {
+                'type': 'generator',
+                'time_series': TimeSeries({t0: 10.0}),
+                'state': state,
+                'ranges': [[0.0, 12.8]],
+                'PQ': PQ
+            },
+            'Avg': {'type': 'average', 'element': 'G1', **avg}
+        }
+    }
+    m = HydraulicModel(model)
+    m.solve_lp()
+    times = [t for t in m.times if t >= m.set_time]
+    hours = [b - a for a, b in zip(times, times[1:])]
+    power = [m.lp.results[f'G1__Power__{t}'] for t in times[:-1]]
+    found = sum(h * p for h, p in zip(hours, power)) / sum(hours)
+    assert found == pytest.approx(mean)
+    assert m.lp.solutioncost == pytest.approx(solutioncost, abs=1e-6)
+    m.remove_result()
+
+
 def test_twogensemi(tmp_path):
     """MW output semi-continuous."""
     power1 = TimeSeries({1522494000: 5.2, 1522494300: 5.0})
