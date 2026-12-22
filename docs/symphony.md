@@ -23,6 +23,12 @@ chmod u+x coinbrew
 Awkward to get multi-threaded version to work
 ```bash
 cd ~/coinor
-LDFLAGS='-Wl,--no-as-needed -lgomp -Wl,--as-needed' CC=gcc CXX=g++ \
-  ./coinbrew build SYMPHONY --prefix /usr/local --reconfigure --enable-openmp
+LDFLAGS='-Wl,--no-as-needed -lgomp -Wl,--as-needed' CC=gcc CXX=g++ ./coinbrew build SYMPHONY --prefix /usr/local --reconfigure --enable-openmp
+```
+
+
+```bash
+./coinbrew fetch SYMPHONY@5.7.3 --no-prompt
+LDFLAGS='-Wl,--no-as-needed -lgomp -Wl,--as-needed' CC=gcc CXX=g++ ./coinbrew build SYMPHONY@5.7.3 --prefix=/usr/local --enable-openmp --with-blas="-lopenblas" --with-lapack="-llapack" ADD_CFLAGS="-O3 -march=native" ADD_CXXFLAGS="-O3 -march=native" --no-prompt
+ldconfig
 ```

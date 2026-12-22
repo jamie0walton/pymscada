@@ -1,5 +1,9 @@
 # Copilot Instructions
 
+## Memories
+
+Keep memories in this file.
+
 ## General Behavior
 
 ### Ambiguity and Missing Facts
@@ -46,6 +50,7 @@ MUST output single‑line shell commands unless multi‑line is explicitly reque
 - Code shall be logically correct
 - Code shall not use defensive programming
 - Code shall use type hints minimally
+- Never use `monkeypatch` in tests
 - Source lines shall be less than 80 characters
 - Never claim something is working, test and observe actual results
 

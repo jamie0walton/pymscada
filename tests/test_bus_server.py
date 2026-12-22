@@ -56,14 +56,13 @@ async def bus_server():
     server_port = server.sockets[0].getsockname()[1]
 
 
-@pytest_asyncio.fixture(scope='module')
-async def bus_echo(bus_server):
+@pytest.fixture(scope='module')
+def bus_echo(bus_server):
     """Run an echo client for testing."""
-    proc = subprocess.Popen([sys.executable, "tests/bus_echo.py",
-                             str(server_port)])
-    yield
-    proc.terminate()
-    proc.wait()
+    with subprocess.Popen([sys.executable, "tests/bus_echo.py",
+                           str(server_port)]) as proc:
+        yield
+        proc.terminate()
 
 
 PROTOCOL_TESTS = [

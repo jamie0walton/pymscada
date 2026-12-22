@@ -21,5 +21,6 @@
     },
     "chat.editor.localAgent.enabled": true,
     "chat.defaultToCopilotHarness": false,
-    "chat.editor.preferCopilotHarness": false
+    "chat.editor.preferCopilotHarness": false,
+    "python-envs.defaultEnvManager": "ms-python.python:venv"
 }
