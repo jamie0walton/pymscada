@@ -1,8 +1,10 @@
 """Run an isolated bus server for tests."""
 import asyncio
 import json
+import signal
 import sys
 from struct import pack
+import coverage
 import pymscada.protocol_constants as pc
 from pymscada.bus_server import BusTags, BusTag, BusServer
 
@@ -41,6 +43,22 @@ class TestBusServer(BusServer):
         self.track_tags()
 
 
+def record_coverage():
+    """Record server coverage, saved when the process is terminated."""
+    cov = coverage.Coverage(data_suffix=True,
+                            include=['*/pymscada/bus_server.py'])
+
+    def save(signum, _):
+        """Save the data, then terminate as without coverage."""
+        cov.stop()
+        cov.save()
+        signal.signal(signum, signal.SIG_DFL)
+        signal.raise_signal(signum)
+
+    signal.signal(signal.SIGTERM, save)
+    cov.start()
+
+
 async def main(port):
     """Run a test bus server until the process exits."""
     busserver = TestBusServer(port=port)
@@ -55,4 +73,6 @@ async def main(port):
 
 
 if __name__ == '__main__':
+    if '--coverage' in sys.argv:
+        record_coverage()
     asyncio.run(main(int(sys.argv[1])))

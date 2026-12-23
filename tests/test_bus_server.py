@@ -9,6 +9,7 @@ import sys
 import gc
 import weakref
 from struct import pack, unpack, unpack_from
+import coverage
 from pymscada.protocol_constants import COMMAND, TYPE, MAX_LEN
 from pymscada.tag import Tag
 from pymscada.bus_client import BusClient
@@ -65,8 +66,10 @@ def client_tags():
 @pytest.fixture
 def bus_server():
     """Run a live server on an unused port."""
-    with subprocess.Popen([sys.executable, 'tests/bus_server.py', '0'],
-                          stdout=subprocess.PIPE) as proc:
+    args = [sys.executable, 'tests/bus_server.py', '0']
+    if coverage.Coverage.current():
+        args.append('--coverage')
+    with subprocess.Popen(args, stdout=subprocess.PIPE) as proc:
         yield int(proc.stdout.readline())
         proc.terminate()
 
