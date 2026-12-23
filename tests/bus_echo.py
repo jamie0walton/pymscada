@@ -3,12 +3,28 @@ import asyncio
 from functools import partial
 import sys
 from pymscada.bus_client import BusClient
-from pymscada.tag import Tag
+from pymscada.tag import Tag, TYPES
 
 
 def callback(a: Tag, b: Tag):
     """Map values from tag to tag."""
     a.value = b.value
+
+
+async def add(echo: Tag, request: dict):
+    """Add the requested tags, report when they have IDs."""
+    if 'set' in request:
+        name, tagtype, value = request['set']
+        tags = [Tag(name, TYPES[tagtype])]
+        tags[0].value = value
+    else:
+        source, destination, tagtype = request['map']
+        tags = [Tag(source, TYPES[tagtype]),
+                Tag(destination, TYPES[tagtype])]
+        tags[0].add_callback(partial(callback, tags[1]))
+    while any(tag.id is None for tag in tags):
+        await asyncio.sleep(0.01)
+    echo.value = {'done': request}
 
 
 def rta_handler(tag: Tag):
@@ -17,8 +33,10 @@ def rta_handler(tag: Tag):
     def rta(data: dict):
         """Process request set."""
         nonlocal tag
-        if data == 'ping':
-            tag.value = 'pong'
+        if 'ping' in data:
+            tag.value = {'pong': data['ping']}
+        else:
+            asyncio.create_task(add(tag, data))
 
     return rta
 
@@ -27,20 +45,8 @@ async def main(port):
     """Set up maps."""
     client = BusClient(port=port, module="Bus Echo")
     await client.start()
-    tag = Tag('__bus_echo__', str)
-    tag.value = 'started'
-    tag1 = Tag('one', str)
-    tag2 = Tag('two', str)
-    tag1.add_callback(partial(callback, tag2))
-    tag3 = Tag('three', int)
-    tag4 = Tag('four', int)
-    tag3.add_callback(partial(callback, tag4))
-    tagpo = Tag('pipeout', int)
-    tagpi = Tag('pipein', int)
-    tagpo.add_callback(partial(callback, tagpi))
-    tagspo = Tag('spipeout', str)
-    tagspi = Tag('spipein', str)
-    tagspo.add_callback(partial(callback, tagspi))
+    tag = Tag('__bus_echo__', dict)
+    tag.value = {'ready': True}
 #    client = BusClient(port=port, module="Bus Echo")
     client.add_callback_rta(tag.name, rta_handler(tag))
 #    await client.start()

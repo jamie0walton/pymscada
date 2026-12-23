@@ -2,6 +2,7 @@
 history/
 tmp/
 nohup.out
+current_plan.md
 *.sqlite
 
 # Byte-compiled / optimized / DLL files
