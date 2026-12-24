@@ -157,7 +157,7 @@ class BusClient:
             if version != PROTOCOL_VERSION:
                 logging.critical(f'bad version or misaligned {head.decode()}')
                 raise SystemExit('Protocol Error')
-            if size == 0:
+            if size == 0 and tag_id not in self.pending:
                 self.process(cmd, tag_id, time_us, None)
                 continue
             try:

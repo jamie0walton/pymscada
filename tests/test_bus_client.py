@@ -54,3 +54,22 @@ async def test_bus_client_rta(bus_server, connect):
     result = await asyncio.wait_for(rta_queue.get(), timeout=1.0)
     assert result == request
     await client.shutdown()
+
+
+@pytest.mark.asyncio
+async def test_receive_max_len(bus_server, connect):
+    """BusClient receives a value of exactly MAX_LEN bytes."""
+    queue = asyncio.Queue()
+    value = {'v': 'x' * (pc.MAX_LEN - 10)}
+    data = bytes([pc.TYPE.JSON]) + json.dumps(value).encode()
+    assert len(data) == pc.MAX_LEN
+    bus = await connect()
+    tag_id = await bus.get_id(b'max_len')
+    bus.write(pc.COMMAND.SET, tag_id, data)
+    bus.write(pc.COMMAND.SET, tag_id, b'')
+    client = BusClient(port=bus_server)
+    await client.start()
+    tag = TagDict('max_len')
+    tag.add_callback(queue.put_nowait)
+    assert (await asyncio.wait_for(queue.get(), 1.0)).value == value
+    await client.shutdown()

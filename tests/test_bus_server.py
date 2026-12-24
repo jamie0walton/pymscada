@@ -145,6 +145,34 @@ async def test_tag_subscription(connect):
     await assert_no_push(writer, reader, b'tag_0')
 
 
+async def set_max_len(bus):
+    """SET a value of exactly MAX_LEN bytes, return the tag ID and value."""
+    tag_id = await bus.get_id(b'max_len')
+    data = b'x' * MAX_LEN
+    bus.write(COMMAND.SET, tag_id, data)
+    bus.write(COMMAND.SET, tag_id, b'')
+    return tag_id, data
+
+
+@pytest.mark.asyncio
+async def test_max_len_get(connect):
+    """GET returns a value of exactly MAX_LEN bytes."""
+    bus = await connect()
+    tag_id, data = await set_max_len(bus)
+    bus.write(COMMAND.GET, tag_id, b'')
+    assert (await bus.read_full())[3] == data
+
+
+@pytest.mark.asyncio
+async def test_max_len_next_set(connect):
+    """A SET after a MAX_LEN value has no earlier data."""
+    bus = await connect()
+    tag_id, _ = await set_max_len(bus)
+    bus.write(COMMAND.SET, tag_id, b'new')
+    bus.write(COMMAND.GET, tag_id, b'')
+    assert (await bus.read_full())[3] == b'new'
+
+
 PROTOCOL_TESTS = [
     {'desc': 'create a new bus tag with ID request',
      'send': (COMMAND.ID, 170, 18_446_744_073_709_551_615, b't_0'),

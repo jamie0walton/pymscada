@@ -120,7 +120,7 @@ class BusConnection():
                 logging.critical(f'bad version or misaligned {head.decode()}')
                 raise SystemExit('Protocol Error')
             # if the command packet indicates data, get that too
-            if size == 0:
+            if size == 0 and tag_id not in self.pending:
                 self.read_callback((bus_id, cmd, tag_id, time_us, None))
                 continue
             try:
