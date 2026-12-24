@@ -91,10 +91,6 @@ class BusConnection():
     def write(self, command: pc.COMMAND, tag_id: int, time_us: int,
               data: bytes):
         """Write a message."""
-        if self.writer.is_closing():
-            if not self.read_task.done():
-                self.read_task.cancel()
-            return
         if data is None:
             data = b''
         for i in range(0, len(data) + 1, pc.MAX_LEN):
@@ -111,7 +107,7 @@ class BusConnection():
             # start with the command packet, _always_ 14 bytes
             try:
                 head = await self.reader.readexactly(14)
-            except (ConnectionResetError, asyncio.IncompleteReadError,
+            except (OSError, asyncio.IncompleteReadError,
                     asyncio.CancelledError) as e:
                 logging.warning(f'{self.addr} read error: {e}')
                 break
@@ -125,7 +121,7 @@ class BusConnection():
                 continue
             try:
                 payload = await self.reader.readexactly(size)
-            except (ConnectionResetError, asyncio.IncompleteReadError,
+            except (OSError, asyncio.IncompleteReadError,
                     asyncio.CancelledError) as e:
                 logging.warning(f'{self.addr} read payload error: {e}')
                 break

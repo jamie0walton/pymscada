@@ -4,14 +4,375 @@ rootdir: /home/mscada/pymscada
 configfile: pyproject.toml
 plugins: asyncio-1.2.0, cov-7.1.0
 asyncio: mode=Mode.STRICT, debug=False, asyncio_default_fixture_loop_scope=None, asyncio_default_test_loop_scope=function
-collected 8 items
+collected 243 items
 
-tests/test_bus_server.py ....
-1000 writes, round trip 0.119631694ms/write
+tests/iodrivers/test_logix.py s
+tests/iodrivers/test_modbusclient.py ...
+tests/iodrivers/test_modbusserver.py .....
+tests/iodrivers/test_modbusserverclient.py .
+tests/iodrivers/test_openweather.py s
+tests/iodrivers/test_piapi_client.py ss
+tests/iodrivers/test_wits.py s
+tests/milp/test_basic.py .
+tests/milp/test_kalman.py ..
+tests/milp/test_matrix.py .....
+tests/milp/test_misc.py ....
+tests/milp/test_model.py ............
+tests/milp/test_model_hyd.py ....................................F..
+tests/test_alarms.py ......
+tests/test_bus_client.py ...
+tests/test_bus_client_tag.py ................
+tests/test_bus_server.py ......
+1000 writes, round trip 0.103992555ms/write
 .
-1000000 write, time 3.5104659999999996ms/byte
+1000000 write, time 2.077286ms/byte
 ...
+tests/test_bus_server_fixture.py ...
+tests/test_callout.py F..F
+tests/test_config.py ..
+tests/test_graph.py ......................................................
+tests/test_history.py ................
+tests/test_init_values.py ....
+tests/test_kalman.py ...
+tests/test_matrix.py .......
+tests/test_misc.py ...
+tests/test_mp_control.py .s
+tests/test_observer.py .......F
+tests/test_opnotes.py ..
+tests/test_periodic.py ..
+tests/test_samplers.py .....
+tests/test_sms.py sss
+tests/test_tag.py .............
 
+=================================== FAILURES ===================================
+____________________________ test_lake_bid_minflow _____________________________
+
+tmp_path = PosixPath('/tmp/pytest-of-mscada/pytest-18/test_lake_bid_minflow0')
+
+    def test_lake_bid_minflow(tmp_path):
+        """Add rate of change limit."""
+        # Results changed slightly for this one, the overall cost was almost
+        # identical so call it ok.
+        upper = TimeSeries({1522494000: 65.0})
+        sysinflow = TimeSeries({1522493400: 65.0})
+        barrage = TimeSeries({1522494000: 2.5})
+        tail = TimeSeries({1522492200: 2.5})
+        sysoutflow = TimeSeries({1522494000: 7.0})
+        power1 = TimeSeries({1522492200: 6.2, 1522494000: 6.0})
+        power2 = TimeSeries({1522492200: 0.2, 1522494000: 0.0})
+        lake = TimeSeries(146.6)
+        model = {
+            'name': 'test',
+            'actual_time': 1522494300,
+            'time_step': 1800,
+            'duration': 36000,
+            'logdir': str(tmp_path),
+            'model': {
+                'System_Inflow': {
+                    'type': 'valve',
+                    'time_series': sysinflow,
+                    'destination': 'Galatea_Site',
+                    'state': FIXED
+                },
+                'Galatea_Site': {
+                    'type': 'summing'
+                },
+                'Upper': {
+                    'type': 'river',
+                    'time_series': upper,
+                    'delay': 1800,
+                    'source': 'Galatea_Site',
+                    'destination': 'Lake_Aniwhenua',
+                    'history': upper
+                },
+                'Lake_Aniwhenua': {
+                    'type': 'storage',
+                    'time_series': lake,
+                    # 'low': 146.6,
+                    # 'high': 146.8,
+                    # 'limitcost': 10000.0,
+                    'LV': LV,
+                    'costs': [
+                        [145.0, 146.6, 146.8, 148.0],
+                        [[1, 0.0000001], [0, 0], [0.0000001, 1]]
+                    ]
+                },
+                'G1': {
+                    'type': 'generator',
+                    'time_series': power1,
+                    'state': FREE,
+                    'source': 'Lake_Aniwhenua',
+                    'ranges': [
+                        [6.8, 12.8]
+                    ],
+                    'PQ': PQ
+                },
+                'G2': {
+                    'type': 'generator',
+                    'time_series': power2,
+                    'state': FREE,
+                    'source': 'Lake_Aniwhenua',
+                    'startlimit': [1, 1200, 1000.0],
+                    'ranges': [
+                        [0.0],
+                        [6.8, 12.8]
+                    ],
+                    'PQ': PQ
+                },
+                'Barrage': {
+                    'type': 'valve',
+                    'time_series': barrage,
+                    'state': FREE,
+                    'source': 'Lake_Aniwhenua',
+                    'destination': 'Barrage_Tail'
+                },
+                'Barrage_Flow_Cost': {
+                    'type': 'cost',
+                    'cost': 10000.0,
+                    'measurement': 'flow',
+                    'elements': [
+                        'Barrage',
+                    ],
+                    'timeofday': [
+                        [0, 0.0],
+                    ]
+                },
+                'Barrage_Tail': {
+                    'type': 'summing'
+                },
+                'Lower': {
+                    'type': 'river',
+                    'time_series': tail,
+                    'delay': 1800,
+                    'source': 'Barrage_Tail'
+                },
+                'System_Outflow_Consent': {
+                    'type': 'consent',
+                    'cost': 900000000,
+                    'elements': ['Lower', 'G1', 'G2'],
+                    'day': 30.0,
+                    'night': 30.0
+                },
+                'G1Change': {
+                    'type': 'change_cost',
+                    'cost': 0.1,
+                    'element': 'G1'
+                },
+                'G2Change': {
+                    'type': 'change_cost',
+                    'cost': 0.1,
+                    'element': 'G2'
+                },
+                'Delta': {
+                    'type': 'delta_cost',
+                    'cost': 0.1,
+                    'elements': ['G1', 'G2']
+                },
+                'LakeProfile': {
+                    'type': 'profile',
+                    'cost': 0.0001,
+                    'lowcost': 0.00001,
+                    'element': 'Lake_Aniwhenua',
+                    'timeofday': [
+                        [0 * 3600, 146.6],
+                        [2 * 3600, 146.8],
+                        [4 * 3600, 146.6],
+                        [6 * 3600, 146.8],
+                        [8 * 3600, 146.6],
+                        [10 * 3600, 146.8],
+                        [12 * 3600, 146.6],
+                        [14 * 3600, 146.8],
+                        [16 * 3600, 146.6],
+                    ],
+                    'LV': LV
+                },
+                'Bid': {
+                    'type': 'bid_offer',
+                    'band': 0.5,
+                    'elements': [
+                        'G1',
+                        'G2'
+                    ],
+                    'active_bid': 6.9,
+                    'window': 90 * 60 + 90,
+                    'states': [None, None, 0, 'OFF'],
+                    'bid_offer': {
+                        'period': [
+                            1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15,
+                            16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27,
+                            28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39,
+                            40, 41, 42, 43, 44, 45, 46, 47, 48
+                        ],
+                        'setpoint': [
+                            6.9, 6.9, 6.9, 6.9, 6.9, 6.9, 6.9, 6.9, 6.9, 6.9, 6.9,
+                            6.9, 6.9, 6.9, 6.9, 6.9, 6.9, 6.9, 6.9, 6.9, 6.9, 6.9,
+                            6.9, 6.9, 6.9, 6.9, 6.9, 6.9, 6.9, 6.9, 6.9, 6.9, 6.9,
+                            6.9, 6.9, 6.9, 6.9, 6.9, 6.9, 6.9, 6.9, 6.9, 6.9, 6.9,
+                            6.9, 6.9, 6.9, 6.9
+                        ]
+                    },
+                    'outage': {
+                        'times': BID_OFFER_OUTAGE_TIMES,
+                        'setpoint': [
+                            1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+                            1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+                            1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+                        ]
+                    }
+                },
+                'MWRate': {
+                    'type': 'step_cost',
+                    # high cost + narrow band really hurts solve time
+                    'incost': 0.1,
+                    'outcost': 10000,
+                    'band': 5.0,
+                    'elements': [
+                        'G1',
+                        'G2'
+                    ],
+                }
+            }
+        }
+        m = HydraulicModel(model, timeout=3600)
+        m.solve_lp()
+        results = m.lp.resultsdict
+        if results is None:
+            pytest.fail('results is None')
+        times = sorted(results['Lake_Aniwhenua']['Level'].keys())
+        level = get_samples(m, 'Lake_Aniwhenua', 'Level', times)
+        barrage = get_samples(m, 'Barrage', 'Flow', times)
+        g1_power = get_samples(m, 'G1', 'Power', times)
+        g2_power = get_samples(m, 'G2', 'Power', times)
+        station = [sum(i) for i in zip(g1_power, g2_power)]
+        bid = list(results['Gen']['Bid'].values())
+>       assert level == pytest.approx([146.6, 146.6, 146.636, 146.672, 146.708,
+                                       146.75, 146.77, 146.779, 146.769, 146.758,
+                                       146.755, 146.753, 146.75, 146.724, 146.697,
+                                       146.671, 146.65, 146.658, 146.679, 146.715,
+                                       146.75, 146.771], abs=0.001)
+E       AssertionError: assert [146.6, 146.6...51718948, ...] == approx([146.6....771 ± 0.001])
+E         
+E         comparison failed. Mismatched elements: 11 / 22:
+E         Max absolute difference: 0.10300000000000864
+E         Max relative difference: 0.000701634877384255
+E         Index | Obtained           | Expected       
+E         10    | 146.76824858673328 | 146.755 ± 0.001
+E         11    | 146.7785440926818  | 146.753 ± 0.001...
+E         
+E         ...Full output truncated (9 lines hidden), use '-vv' to show
+
+tests/milp/test_model_hyd.py:2208: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  root:model.py:79 LpModel __init__: /tmp/tmptd0rf0kl
+WARNING  root:model.py:79 LpModel __init__: /tmp/pytest-of-mscada/pytest-18/test_lake_bid_minflow0/live
+WARNING  root:model.py:117 solve_mps Optimal Solution Found
+WARNING  root:model.py:136 solve_mps got cost:6840126117.035506
+_____________________________ test_callout_callee ______________________________
+
+    def test_callout_callee():
+        '''CalloutCallee stores identity and configuration.'''
+        callee = CalloutCallee(CALLEES[0])
+        callee.role = 'On Call'
+        callee.delay_ms = 60000
+        assert callee.name == 'The Dude'
+        assert callee.delay_ms == 60000
+>       assert callee.group == ''
+               ^^^^^^^^^^^^
+E       AttributeError: 'CalloutCallee' object has no attribute 'group'
+
+tests/test_callout.py:60: AttributeError
+_________________________________ test_callout _________________________________
+
+    def test_callout():
+        '''Callout sends SMS for assigned alarms.'''
+        BUS_ID = 999
+        alarms_tag = Tag('alarm_tag', dict)
+        sms_send_tag = Tag('send_tag', dict)
+        sms_recv_tag = Tag('recv_tag', dict)
+        alarms_tag.value = {}
+        sms_send_tag.value = {}
+        sms_recv_tag.value = {}
+        sms_sent = []
+    
+        def cb(tag: Tag):
+            if not isinstance(tag.value, dict) or \
+                    'message' not in tag.value or \
+                    'number' not in tag.value:
+                return
+            lines = tag.value['message'].split('\n')
+            alarms = []
+            reminders = []
+            section = None
+            for line in lines:
+                if not line:
+                    continue
+                if line.startswith('ALARMS'):
+                    section = alarms
+                    continue
+                if line.startswith('REMINDERS'):
+                    section = reminders
+                    continue
+                if section is not None:
+                    section.append(line)
+            sms_sent.append({'number': tag.value['number'],
+                             'alarms': alarms,
+                             'reminders': reminders})
+    
+        sms_send_tag.add_callback(cb, BUS_ID)
+        callout = Callout(
+            bus_ip=None,
+            alarms_tag=alarms_tag.name,
+            sms_send_tag=sms_send_tag.name,
+            sms_recv_tag=sms_recv_tag.name,
+            callees=CALLEES,
+            # groups=GROUPS,
+            escalation=ESCALATION
+        )
+        callout.callees[0].role = 'On Call'
+        callout.callees[0].delay_ms = 60000
+        callout.callees[1].role = 'Backup'
+        callout.callees[1].delay_ms = 180000
+        for alarm in ALARMS:
+            alarms_tag.value = alarm, 10000, BUS_ID
+        callout.check_alarms()
+>       assert len(sms_sent) == 2  # +102 never gets an alarm
+        ^^^^^^^^^^^^^^^^^^^^^^^^^
+E       assert 0 == 2
+E        +  where 0 = len([])
+
+tests/test_callout.py:142: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  root:tag.py:46 added alarm_tag without bus is deprecated.
+WARNING  root:tag.py:46 added send_tag without bus is deprecated.
+WARNING  root:tag.py:46 added recv_tag without bus is deprecated.
+WARNING  root:callout.py:118 Callout has bus_ip=None, only use for testing
+WARNING  root:callout.py:137 Callout None 1324 __callout__ send_tag recv_tag
+________________________________ test_flap_gate ________________________________
+
+o = <pymscada.observer.Observer object at 0x7f5ebfceaba0>
+t = {'I_Aniwhenua_G1_MW': <pymscada.bus_client_tag.TagFloat object at 0x7f5ebd8d1fe0>, 'I_Aniwhenua_G2_MW': <pymscada.bus_...gFloat object at 0x7f5ebd8d2ae0>, 'I_FlapGate_2_pos': <pymscada.bus_client_tag.TagFloat object at 0x7f5ebd8d2da0>, ...}
+
+    def test_flap_gate(o, t):
+        gate = o.model['FlapGate_1']
+        gate.initialise()
+        assert gate.flow == 0.0
+        gate.position = 50.0
+        gate.level = 145.776 + 0.2
+        gate.follow_step()
+>       assert gate.flow == pytest.approx(1.643746629)
+E       assert 6629.703870617604 == 1.643746629 ± 1.6e-06
+E         
+E         comparison failed
+E         Obtained: 6629.703870617604
+E         Expected: 1.643746629 ± 1.6e-06
+
+tests/test_observer.py:479: AssertionError
+=============================== warnings summary ===============================
+.venv/lib/python3.13/site-packages/pymscada_html/config.py:3
+  /home/mscada/pymscada/.venv/lib/python3.13/site-packages/pymscada_html/config.py:3: DeprecationWarning: 'importlib.abc.Traversable' is deprecated and slated for removal in Python 3.14
+    from importlib.abc import Traversable
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
 ================================ tests coverage ================================
 _______________ coverage: platform linux, python 3.13.5-final-0 ________________
 
@@ -19,29 +380,29 @@ Name                                      Stmts   Miss  Cover   Missing
 -----------------------------------------------------------------------
 src/pymscada/__init__.py                     16      0   100%
 src/pymscada/__main__.py                      7      7     0%   2-13
-src/pymscada/alarms.py                      281    281     0%   2-478
-src/pymscada/bus_client.py                  236     94    60%   28-29, 32-33, 77, 87, 94, 105-106, 115, 117, 119-120, 130, 144, 158-159, 165-167, 187-189, 206-217, 222, 230-231, 237-242, 246-311
-src/pymscada/bus_client_tag.py              401    250    38%   36-49, 64-70, 75-79, 89-101, 105, 109, 113-114, 118-119, 124, 128-141, 146, 151-156, 161, 165, 170, 180-188, 193-195, 200, 204-217, 221-229, 233-238, 243, 248, 253, 258, 263, 268, 273-275, 280-283, 288, 293-295, 300, 304-308, 318-325, 330-332, 337, 341-354, 358-366, 370-375, 380, 385, 390, 395, 400, 405, 410-412, 417-420, 425, 429-433, 443-444, 449-451, 456, 461-463, 467-472, 482-483, 488-490, 495, 500-501, 505-510, 520-521, 526-528, 533, 538-540, 544-550, 560-561, 566-568, 573, 578-580, 584-590, 597-598, 602, 605-606
-src/pymscada/bus_misc.py                     17     17     0%   2-24
-src/pymscada/bus_server.py                  228    196    14%   21-29, 39-44, 48-49, 53-54, 58-62, 74-80, 84-89, 94-105, 109-146, 169-183, 187-193, 197-302, 306-316, 321-322, 326-331
-src/pymscada/callout.py                     213    182    15%   40-58, 65-71, 78-88, 117-160, 164-171, 175-190, 194-226, 233-235, 239-257, 265-284, 287-318, 322-342, 346, 350-351
+src/pymscada/alarms.py                      281    122    57%   50, 56, 61, 65, 70-71, 80, 84-85, 88, 91-92, 126, 132-139, 141, 159-160, 186, 190-197, 199, 201, 210, 230, 258-260, 273, 298, 312-321, 331-332, 334-374, 392-472, 477-478
+src/pymscada/bus_client.py                  236     77    67%   28-29, 32-33, 87, 105-106, 144, 158-159, 165-167, 214-217, 222, 237-242, 246-311
+src/pymscada/bus_client_tag.py              401     13    97%   75-79, 161, 165, 170, 597-598, 602, 605-606
+src/pymscada/bus_misc.py                     17     12    29%   11-14, 17-24
+src/pymscada/bus_server.py                  224     45    80%   22, 95, 116-117, 124-127, 167-168, 170, 188-189, 199-200, 206-211, 217-222, 229-233, 250-254, 260-264, 269-271, 277-285, 290, 298
+src/pymscada/callout.py                     213    123    42%   40-58, 67, 83, 120-127, 129, 131, 133, 135, 151-152, 154, 175-190, 194-226, 233-235, 239-257, 265-284, 291, 297-302, 305-310, 312-317, 327-342, 346, 350-351
 src/pymscada/checkout.py                     83     83     0%   2-115
-src/pymscada/config.py                       42     31    26%   14-21, 26-36, 44-57
+src/pymscada/config.py                       42     13    69%   14-21, 29-30, 33, 35, 56-57
 src/pymscada/console.py                     282    282     0%   2-358
 src/pymscada/demo/__init__.py                 0      0   100%
 src/pymscada/demo/systemd/__init__.py         0      0   100%
 src/pymscada/demo/yaml/__init__.py            0      0   100%
 src/pymscada/files.py                        47     47     0%   2-71
-src/pymscada/graph.py                       464    464     0%   1-732
-src/pymscada/graph_constants.py              18     18     0%   2-167
-src/pymscada/history.py                     335    335     0%   26-471
-src/pymscada/init_values.py                  49     49     0%   2-73
+src/pymscada/graph.py                       464     19    96%   297-305, 359-360, 386-393, 451, 547, 553
+src/pymscada/graph_constants.py              18      0   100%
+src/pymscada/history.py                     335     26    92%   109-110, 188, 232, 337-338, 346, 378, 381-382, 384, 386, 388, 390, 392, 401, 438-439, 443-444, 455-456, 460-461, 465, 471
+src/pymscada/init_values.py                  49      4    92%   13, 16, 19, 30
 src/pymscada/iodrivers/__init__.py            0      0   100%
 src/pymscada/iodrivers/logix_client.py       52     38    27%   15-27, 31-36, 40-44, 48, 61-68, 72-73, 77-80
 src/pymscada/iodrivers/logix_map.py         102     88    14%   17-38, 46-73, 77-78, 82-88, 92-100, 109-120, 124-126, 130-144
-src/pymscada/iodrivers/modbus_client.py     379    332    12%   53-79, 87-105, 113-117, 121-122, 126-133, 137-149, 153-155, 168-189, 193-200, 203-239, 242-251, 254-285, 289-297, 301-307, 311-343, 347-350, 360-372, 376-396, 400-423, 427-437, 441-492, 496, 513-517, 521-523
-src/pymscada/iodrivers/modbus_server.py     284    253    11%   27-44, 47-48, 56-85, 88-134, 137-165, 172-174, 177, 180, 183-196, 204-210, 213-215, 220-232, 235-243, 246-250, 253-301, 304-330, 333, 342-359, 362-364
-src/pymscada/iodrivers/openweather.py       132    132     0%   2-209
+src/pymscada/iodrivers/modbus_client.py     379     45    88%   61, 99, 145, 199-200, 212, 218-220, 225-226, 235, 265, 270, 275-276, 280, 329-340, 349, 361, 369-370, 387-388, 413-414, 450-451, 454-457, 469-471, 481, 490-492
+src/pymscada/iodrivers/modbus_server.py     284     49    83%   33-34, 64, 92, 99, 119, 132, 141, 145, 150, 160, 172-174, 177, 180, 183-196, 238, 243, 246-250, 255, 258, 261, 264, 268, 277, 280, 283, 286, 289, 293, 301, 309, 315
+src/pymscada/iodrivers/openweather.py       132    116    12%   31-59, 63-88, 94-111, 115-167, 171-192, 197-201, 205-209
 src/pymscada/iodrivers/piapi_client.py      237    205    14%   17-34, 43-49, 53-55, 59-64, 68-80, 84-88, 92-129, 137-152, 158-189, 193-206, 210-218, 222-235, 239-243, 248-255, 259-269, 273-274, 283-286, 290, 295-303
 src/pymscada/iodrivers/ping_client.py        81     81     0%   2-120
 src/pymscada/iodrivers/ping_map.py           26     26     0%   2-43
@@ -49,28 +410,33 @@ src/pymscada/iodrivers/sms.py               224    194    13%   29-47, 50-62, 67
 src/pymscada/iodrivers/tds_client.py        205    205     0%   1-262
 src/pymscada/iodrivers/wits_client.py       217    217     0%   1-262
 src/pymscada/iodrivers/witsapi.py           146    127    13%   34-64, 68-89, 93-119, 123-144, 148-167, 171-179, 183-192, 196-198, 202-206
-src/pymscada/kalman_filter.py                42     42     0%   2-76
+src/pymscada/kalman_filter.py                42      0   100%
 src/pymscada/main.py                         50     50     0%   2-71
 src/pymscada/math.py                        112     85    24%   14, 17, 24-32, 35-42, 45-48, 54-59, 62-69, 75-80, 84-100, 107-117, 120-123, 127-130, 136-138, 141-145
-src/pymscada/matrix.py                      113    113     0%   2-166
+src/pymscada/matrix.py                      113      0   100%
 src/pymscada/milp/__init__.py                 0      0   100%
-src/pymscada/milp/kalmanfilter.py            42     42     0%   2-77
+src/pymscada/milp/kalmanfilter.py            42      3    93%   12, 15, 77
 src/pymscada/milp/main.py                     7      7     0%   1-11
-src/pymscada/milp/matrix.py                 113    113     0%   2-166
-src/pymscada/milp/misc.py                   113    113     0%   2-195
-src/pymscada/milp/model.py                  348    348     0%   2-524
-src/pymscada/milp/model_hyd.py             1190   1190     0%   2-1728
-src/pymscada/misc.py                        126    111    12%   7-14, 19-25, 32-35, 45-50, 56-71, 76-89, 94-100, 111-116, 121-129, 134-148, 153-158, 163-178, 183-203, 208-216
+src/pymscada/milp/matrix.py                 113      8    93%   91, 102-103, 118, 135, 137, 154, 156
+src/pymscada/milp/misc.py                   113     68    40%   29-34, 39-47, 59, 65, 71-76, 119-125, 130-145, 150-170, 175-183, 194-195
+src/pymscada/milp/model.py                  348     30    91%   122-124, 126-128, 169-172, 184-186, 195, 235, 251, 381-390, 395-396, 421, 470-472, 502-503, 523
+src/pymscada/milp/model_hyd.py             1190    172    86%   46-48, 60, 112, 155-177, 200, 202, 230, 255, 295, 348, 375, 381, 397-399, 413, 416, 419-422, 430, 433, 435, 437, 454, 490, 493, 502, 505, 508, 511, 514, 517, 580, 584, 608, 613, 636, 650, 675, 685, 689-691, 747, 754, 758, 821, 838-840, 846, 850, 853, 855-856, 870, 893, 905, 908, 912, 917, 920, 924, 965, 997, 1012, 1023, 1122, 1159-1161, 1163-1164, 1184, 1186, 1193-1200, 1203-1236, 1255, 1271, 1273-1274, 1301-1305, 1308-1337, 1452, 1456, 1466, 1469, 1503-1506, 1554, 1557-1560, 1590, 1592, 1649, 1651, 1653, 1662, 1664, 1707, 1709
+src/pymscada/misc.py                        126     65    48%   13-14, 76-89, 134-148, 153-158, 163-178, 183-203, 208-216
 src/pymscada/module_config.py                56     56     0%   2-358
 src/pymscada/module_template.py              46     46     0%   2-75
-src/pymscada/mp_control.py                  469    469     0%   1-632
-src/pymscada/observer.py                    511    511     0%   2-745
-src/pymscada/opnotes.py                     104    104     0%   2-210
-src/pymscada/periodic.py                     33     25    24%   12-14, 18-21, 25-27, 30-45
-src/pymscada/protocol_constants.py           21      1    95%   77
-src/pymscada/samplers.py                     56     56     0%   2-93
-src/pymscada/tag.py                         236     81    66%   34-36, 39, 51, 55, 85, 114-115, 119-120, 124-131, 135-142, 153-154, 160-161, 166, 168-169, 173-175, 177-179, 187, 193-194, 197, 207, 211, 221, 233, 237-241, 261-262, 265, 277-278, 285, 290, 295, 300, 305, 310-316, 321, 325-328, 333, 338-346
-src/pymscada/www_server.py                  227    227     0%   2-376
+src/pymscada/mp_control.py                  469    396    16%   42-49, 55-68, 73-86, 91-93, 98-101, 106-109, 114-117, 122-125, 130-149, 159-187, 191-203, 207-208, 213, 220-261, 266-270, 274-285, 288-329, 333-334, 339-347, 352, 356-414, 419-425, 429-432, 437, 441-453, 457-461, 465-477, 481-499, 504-540, 544-616, 625-627, 630-632
+src/pymscada/observer.py                    511    162    68%   28, 31, 34, 37, 84-85, 89-90, 93, 103, 109, 118-132, 135, 138, 141-155, 158, 161, 164-166, 169-171, 196, 202, 208, 214, 244-248, 282-284, 310, 328-333, 336-339, 367-371, 379, 383, 389, 395-396, 418, 422, 458-459, 463-464, 527-530, 593-596, 599-601, 606-610, 631, 652, 665-690, 699-708, 712-719, 723-730, 733, 737-745
+src/pymscada/opnotes.py                     104     43    59%   32, 36-43, 45, 47, 75-77, 81-99, 108, 118-119, 137-138, 149-150, 164-165, 171-172, 176-177, 194-206, 210
+src/pymscada/periodic.py                     33      1    97%   34
+src/pymscada/protocol_constants.py           21      0   100%
+src/pymscada/samplers.py                     56     10    82%   9, 16-21, 33, 48, 52
+src/pymscada/tag.py                         236     37    84%   36, 51, 55, 114-115, 119-120, 130-131, 136, 142, 179, 193-194, 207, 211, 221, 233, 237-241, 261-262, 265, 277-278, 285, 295, 305, 311, 313, 321, 328, 342, 346
+src/pymscada/www_server.py                  227    195    14%   17-36, 44, 48, 65-76, 80, 84-96, 111-162, 173-180, 184-196, 200-250, 278-307, 311-315, 319-324, 328-336, 340-353, 357-360, 365-376
 -----------------------------------------------------------------------
-TOTAL                                      8819   8024     9%
-============================== 8 passed in 4.02s ===============================
+TOTAL                                      8815   3698    58%
+=========================== short test summary info ============================
+FAILED tests/milp/test_model_hyd.py::test_lake_bid_minflow - AssertionError: ...
+FAILED tests/test_callout.py::test_callout_callee - AttributeError: 'CalloutC...
+FAILED tests/test_callout.py::test_callout - assert 0 == 2
+FAILED tests/test_observer.py::test_flap_gate - assert 6629.703870617604 == 1...
+============= 4 failed, 230 passed, 9 skipped, 1 warning in 25.72s =============

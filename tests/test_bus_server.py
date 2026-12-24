@@ -270,7 +270,7 @@ async def test_client_init(bus_server, bus_echo, connect):
     # make sure the busclient cleans up afterwards
     weakref.finalize(client, queue.put_nowait, 'finalized')
     # we should see the tag value arrive without any effort at all.
-    assert mytag == await queue.get()
+    assert mytag == await asyncio.wait_for(queue.get(), 5)
     # it should have the value set by the echo client
     assert mytag.value == 'init'
     await assert_server(await connect(), mytag)
@@ -280,7 +280,7 @@ async def test_client_init(bus_server, bus_echo, connect):
     del client
     gc.collect()  # required for the finalizer to be called
     # ... and we should see client tidied up.
-    assert await queue.get() == 'finalized'
+    assert await asyncio.wait_for(queue.get(), 5) == 'finalized'
     # For all that, normally, one client should be open for the life of the
     # program.
     # Remove the tag from callback otherwise other clients will notice.
@@ -305,7 +305,7 @@ async def test_client_speed(capsys, bus_server, bus_echo, connect):
     t0 = process_time_ns()
     for test_value in range(TEST_COUNT):
         tagpo.value = test_value
-        response = await queue.get()
+        response = await asyncio.wait_for(queue.get(), 5)
         assert test_value == response.value
     t1 = process_time_ns()
     await assert_server(await connect(), tagpi, tagpo)
@@ -331,7 +331,7 @@ async def test_client_big(capsys, bus_server, bus_echo, connect):
     value = '0123456789' * TEST_LENGTH
     t0 = process_time_ns()
     tagspo.value = value
-    response = await queue.get()
+    response = await asyncio.wait_for(queue.get(), 5)
     assert value == response.value
     t1 = process_time_ns()
     await assert_server(await connect(), tagspi, tagspo)
@@ -360,7 +360,7 @@ async def test_client_echo(capsys, bus_server, bus_echo, connect):
     for i in range(100):
         tag_send_str.value = f'count {i}'
         tag_send_int.value = i
-        ready = await queue.get()
+        ready = await asyncio.wait_for(queue.get(), 5)
         assert ready.value == i
         assert tag_recv_str.value == tag_send_str.value
         assert tag_recv_int.value == tag_send_int.value
@@ -378,12 +378,12 @@ async def test_client_rta(bus_server, bus_echo, connect):
     await client.start()
     be = Tag('__bus_echo__', dict)
     be.add_callback(queue.put_nowait)
-    r = await queue.get()
+    r = await asyncio.wait_for(queue.get(), 5)
     assert r.value == {'ready': True}
     bus = await connect()
     for i in range(10):
         client.rta(be.name, {'ping': i})
-        r = await queue.get()
+        r = await asyncio.wait_for(queue.get(), 5)
         assert r.value == {'pong': i}
         await assert_server(bus, be)
     await client.shutdown()
