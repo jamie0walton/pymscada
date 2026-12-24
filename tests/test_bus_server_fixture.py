@@ -12,7 +12,7 @@ from pymscada.protocol_constants import COMMAND, TYPE
 @pytest.fixture
 def port():
     """Run the server in its own process."""
-    with subprocess.Popen([sys.executable, 'tests/bus_server.py', '0'],
+    with subprocess.Popen([sys.executable, 'tests/bus_server_fixture.py', '0'],
                           stdout=subprocess.PIPE) as proc:
         yield int(proc.stdout.readline())  # type: ignore
         proc.terminate()

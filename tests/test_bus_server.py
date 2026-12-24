@@ -66,7 +66,7 @@ def client_tags():
 @pytest.fixture
 def bus_server():
     """Run a live server on an unused port."""
-    args = [sys.executable, 'tests/bus_server.py', '0']
+    args = [sys.executable, 'tests/bus_server_fixture.py', '0']
     if coverage.Coverage.current():
         args.append('--coverage')
     with subprocess.Popen(args, stdout=subprocess.PIPE) as proc:
