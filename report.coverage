@@ -23,9 +23,9 @@ tests/test_alarms.py ......
 tests/test_bus_client.py ...
 tests/test_bus_client_tag.py ................
 tests/test_bus_server.py ......
-1000 writes, round trip 0.103992555ms/write
+1000 writes, round trip 0.139216611ms/write
 .
-1000000 write, time 2.077286ms/byte
+1000000 write, time 2.598382ms/byte
 ...
 tests/test_bus_server_fixture.py ...
 tests/test_callout.py F..F
@@ -47,7 +47,7 @@ tests/test_tag.py .............
 =================================== FAILURES ===================================
 ____________________________ test_lake_bid_minflow _____________________________
 
-tmp_path = PosixPath('/tmp/pytest-of-mscada/pytest-18/test_lake_bid_minflow0')
+tmp_path = PosixPath('/tmp/pytest-of-mscada/pytest-24/test_lake_bid_minflow0')
 
     def test_lake_bid_minflow(tmp_path):
         """Add rate of change limit."""
@@ -263,8 +263,8 @@ E         ...Full output truncated (9 lines hidden), use '-vv' to show
 
 tests/milp/test_model_hyd.py:2208: AssertionError
 ------------------------------ Captured log call -------------------------------
-WARNING  root:model.py:79 LpModel __init__: /tmp/tmptd0rf0kl
-WARNING  root:model.py:79 LpModel __init__: /tmp/pytest-of-mscada/pytest-18/test_lake_bid_minflow0/live
+WARNING  root:model.py:79 LpModel __init__: /tmp/tmp5z5fegyq
+WARNING  root:model.py:79 LpModel __init__: /tmp/pytest-of-mscada/pytest-24/test_lake_bid_minflow0/live
 WARNING  root:model.py:117 solve_mps Optimal Solution Found
 WARNING  root:model.py:136 solve_mps got cost:6840126117.035506
 _____________________________ test_callout_callee ______________________________
@@ -349,8 +349,8 @@ WARNING  root:callout.py:118 Callout has bus_ip=None, only use for testing
 WARNING  root:callout.py:137 Callout None 1324 __callout__ send_tag recv_tag
 ________________________________ test_flap_gate ________________________________
 
-o = <pymscada.observer.Observer object at 0x7f5ebfceaba0>
-t = {'I_Aniwhenua_G1_MW': <pymscada.bus_client_tag.TagFloat object at 0x7f5ebd8d1fe0>, 'I_Aniwhenua_G2_MW': <pymscada.bus_...gFloat object at 0x7f5ebd8d2ae0>, 'I_FlapGate_2_pos': <pymscada.bus_client_tag.TagFloat object at 0x7f5ebd8d2da0>, ...}
+o = <pymscada.observer.Observer object at 0x7fa59b662ba0>
+t = {'I_Aniwhenua_G1_MW': <pymscada.bus_client_tag.TagFloat object at 0x7fa59931a820>, 'I_Aniwhenua_G2_MW': <pymscada.bus_...gFloat object at 0x7fa59931b320>, 'I_FlapGate_2_pos': <pymscada.bus_client_tag.TagFloat object at 0x7fa59931b5e0>, ...}
 
     def test_flap_gate(o, t):
         gate = o.model['FlapGate_1']
@@ -439,4 +439,4 @@ FAILED tests/milp/test_model_hyd.py::test_lake_bid_minflow - AssertionError: ...
 FAILED tests/test_callout.py::test_callout_callee - AttributeError: 'CalloutC...
 FAILED tests/test_callout.py::test_callout - assert 0 == 2
 FAILED tests/test_observer.py::test_flap_gate - assert 6629.703870617604 == 1...
-============= 4 failed, 230 passed, 9 skipped, 1 warning in 25.72s =============
+============= 4 failed, 230 passed, 9 skipped, 1 warning in 27.18s =============

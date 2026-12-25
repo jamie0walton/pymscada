@@ -5,23 +5,26 @@ Note, having a BusClient in another test that has not been properly closed
 will cause these tests to fail.
 """
 import pytest
+import pytest_asyncio
 import struct
 import time
 from pymscada.bus_client import BusClient
 from pymscada.bus_client_tag import TagTyped, TagInt, TagFloat, TagStr, \
                                     TagBytes, TagList, TagDict
 import pymscada.protocol_constants as pc
+from tests.test_bus_server import bus_server, client_tags
 
 
-@pytest.fixture(scope='function')
-def bus_client():
-    """Create BusClient and set callback, but never start it."""
-    client = BusClient(None, None)
+@pytest_asyncio.fixture
+async def bus_client(bus_server):
+    """Connect BusClient to the bus server."""
+    client = BusClient(port=bus_server)
+    await client.start()
     yield client
-    TagTyped.del_bus_callback()
+    await client.shutdown()
 
 
-def test_missing_bus(bus_client):
+def test_missing_bus():
     """Check that a missing bus raises an error."""
     TagTyped.del_bus_callback()  # required when other tests set the callback.
     try:
@@ -31,7 +34,8 @@ def test_missing_bus(bus_client):
         assert True
 
 
-def test_callback_errors(bus_client):
+@pytest.mark.asyncio
+async def test_callback_errors(bus_client):
     """Check that recursion raises an error and callback exceptions are raised."""
     tag_int = TagInt('tag_recursive')
     tag_int.value = 10
@@ -58,6 +62,7 @@ def test_callback_errors(bus_client):
         tag_float.set_value(2.0, int(time.time() * 1e6), 0)
         pytest.fail("SystemError should be raised for callback exception.")
     except SystemError as e:
+        # The callback exception is reported as a publish error.
         assert 'publish' in str(e)
     
     tag_int_id = TagInt('tag_id_recursive')
@@ -74,7 +79,8 @@ def test_callback_errors(bus_client):
     tag_int_id.id = 15
 
 
-def test_create_tags(bus_client):
+@pytest.mark.asyncio
+async def test_create_tags(bus_client):
     """Check creation for all types, singleton behavior, and None handling."""
     # Test that tags can be created for all types
     tag_int = TagInt('tag_int_0')
@@ -117,12 +123,14 @@ def test_create_tags(bus_client):
     assert tag_int.is_none is False
 
 
-def test_deadband(bus_client):
+@pytest.mark.asyncio
+async def test_deadband(bus_client):
     """Test deadband operation for int and float."""
     # Test float deadband
     tag_float = TagFloat('tag_float_deadband')
     tag_float.set_value(8.0, int(time.time() * 1e6), 0)
     tag_float.value_min = 0.0
+    # Float limits clamp values and the deadband ignores small changes.
     assert tag_float.value_min == 0.0
     tag_float.value_max = 10.0
     assert tag_float.value_max == 10.0
@@ -142,6 +150,7 @@ def test_deadband(bus_client):
     tag_int = TagInt('tag_int_deadband')
     tag_int.set_value(8, int(time.time() * 1e6), 0)
     tag_int.value_min = 0
+    # Int limits clamp values and the deadband ignores small changes.
     assert tag_int.value_min == 0
     tag_int.value_max = 10
     assert tag_int.value_max == 10
@@ -158,11 +167,13 @@ def test_deadband(bus_client):
     assert tag_int.value == 0
 
 
-def test_history(bus_client):
+@pytest.mark.asyncio
+async def test_history(bus_client):
     """Test history for int and float."""
     time_us = int(time.time() * 1e6) # ensure timestamps change with offset
     # Test float history
     tag_float = TagFloat('tag_float_history')
+    # Float history returns values by time and prunes old entries.
     assert tag_float.age_us is None
     tag_float.set_value(0, time_us, 0)
     assert tag_float.get(time_us) == 0.0  # default to value when no history
@@ -184,6 +195,7 @@ def test_history(bus_client):
     
     # Test int history
     tag_int = TagInt('tag_int_history')
+    # Int history returns values by time and prunes old entries.
     assert tag_int.age_us is None
     tag_int.set_value(0, time_us, 0)
     assert tag_int.get(time_us) == 0
@@ -204,7 +216,8 @@ def test_history(bus_client):
     assert tag_int.get(time_us - 1) == tag_int.values[0]
 
 
-def test_callbacks(bus_client):
+@pytest.mark.asyncio
+async def test_callbacks(bus_client):
     """Test callbacks for all types."""
     # Test float callback
     time_us = int(time.time() * 1e6)
@@ -222,6 +235,7 @@ def test_callbacks(bus_client):
     tag_float_2 = TagFloat('tag_float_cb2')
     tag_float_2.add_callback(callback, 1)
     tag_float_2.set_value(1.0, time_us + 1, None)
+    # The float callback receives the new value.
     assert result == 2.0
     try:
         tag_float_2.set_value(123.0, time_us + 2, 1)
@@ -239,6 +253,7 @@ def test_callbacks(bus_client):
     
     tag_int.add_callback(callback_int, 1)
     tag_int.set_value(5, int(time.time() * 1e6), 0)
+    # The int callback receives the new value.
     assert result_int == 15
     
     # Test str callback
@@ -251,10 +266,12 @@ def test_callbacks(bus_client):
     
     tag_str.add_callback(callback_str, 1)
     tag_str.set_value('hello', int(time.time() * 1e6), 0)
+    # The str callback receives the new value.
     assert result_str == 'HELLO'
 
 
-def test_from_bus(bus_client):
+@pytest.mark.asyncio
+async def test_from_bus(bus_client):
     """Test bus_id filtering for all types."""
     b1_res = None
     b2_res = None
@@ -274,18 +291,21 @@ def test_from_bus(bus_client):
     t2.add_callback(b2_cb, 2)
     
     t1.set_value("val_0", int(time.time() * 1e6), 0)  # from bus 0
+    # A bus 0 change reaches both callbacks.
     assert b1_res == 'b1 tag_bus_str val_0 bus0'
     assert b2_res == 'b2 tag_bus_str val_0 bus0'
     b1_res = None
     b2_res = None
     
     t1.set_value("val_1", int(time.time() * 1e6), 1)  # from bus 1
+    # A bus 1 change skips the bus 1 callback.
     assert b1_res is None
     assert b2_res == 'b2 tag_bus_str val_1 bus1'
     b1_res = None
     b2_res = None
     
     t1.set_value("val_2", int(time.time() * 1e6), 2)  # from bus 2
+    # A bus 2 change skips the bus 2 callback.
     assert b1_res == 'b1 tag_bus_str val_2 bus2'
     assert b2_res is None
     
@@ -298,14 +318,17 @@ def test_from_bus(bus_client):
     t4.add_callback(b2_cb, 2)
     
     t3.set_value(42, int(time.time() * 1e6), 0)
+    # Both int callbacks are on the same tag.
     assert b1_res == 'b1 tag_bus_int 42 bus0'
     assert b2_res == 'b2 tag_bus_int 42 bus0'
 
 
-def test_int_specific(bus_client):
+@pytest.mark.asyncio
+async def test_int_specific(bus_client):
     """Test int-specific features: multi, value_min, value_max."""
     tag_int = TagInt('tag_int_multi')
     tag_int.multi = ['zero', 'one', 'two', 'three']
+    # multi is stored and limits the int value.
     assert tag_int.multi == ['zero', 'one', 'two', 'three']
     assert tag_int.is_none is True
     tag_int.set_value(2, int(time.time() * 1e6), 0)
@@ -322,23 +345,27 @@ def test_int_specific(bus_client):
     tag_int_2.value_min = 10
     tag_int_2.value_max = 20
     tag_int_2.set_value(5, int(time.time() * 1e6), 0)
+    # Int values are clamped to the limits.
     assert tag_int_2.value == 10
     tag_int_2.set_value(25, int(time.time() * 1e6), 0)
     assert tag_int_2.value == 20
 
 
-def test_float_specific(bus_client):
+@pytest.mark.asyncio
+async def test_float_specific(bus_client):
     """Test float-specific features: value_min, value_max."""
     tag_float = TagFloat('tag_float_limits2')
     tag_float.value_min = 10.5
     tag_float.value_max = 20.5
     tag_float.set_value(5.0, int(time.time() * 1e6), 0)
+    # Float values are clamped to the limits.
     assert tag_float.value == 10.5
     tag_float.set_value(25.0, int(time.time() * 1e6), 0)
     assert tag_float.value == 20.5
 
 
-def test_list_dict_types(bus_client):
+@pytest.mark.asyncio
+async def test_list_dict_types(bus_client):
     """Test list and dict specific behaviors."""
     tag_list = TagList('tag_list_1')
     tag_dict = TagDict('tag_dict_1')
@@ -365,6 +392,7 @@ def test_list_dict_types(bus_client):
     assert v1.value['a'] == 1
     v1.add_callback(dict_cb, 1)  # a non-zero bus_id required
     v1.set_value(t2, int(time.time() * 1e6), 0)
+    # Only set_value() runs the callback, mutating the dict does not.
     assert r1 is not None
     assert r1 == 3
     """
@@ -380,21 +408,26 @@ def test_list_dict_types(bus_client):
     assert r1 == 55
 
 
-def test_bytes_type(bus_client):
+@pytest.mark.asyncio
+async def test_bytes_type(bus_client):
     """Test bytes specific behavior."""
     tag_bytes = TagBytes('tag_bytes_1')
     tag_bytes.set_value(b'1234567890', int(time.time() * 1e6), 0)
+    # The bytes value is stored unchanged.
     assert tag_bytes.value == b'1234567890'
 
 
-def test_str_type(bus_client):
+@pytest.mark.asyncio
+async def test_str_type(bus_client):
     """Test str specific behavior."""
     tag_str = TagStr('tag_str_1')
     tag_str.set_value('test string', int(time.time() * 1e6), 0)
+    # The str value is stored unchanged.
     assert tag_str.value == 'test string'
 
 
-def test_callback_id(bus_client):
+@pytest.mark.asyncio
+async def test_callback_id(bus_client):
     """Test id callback functionality."""
     tag_int = TagInt('tag_id_cb')
     result = None
@@ -405,15 +438,18 @@ def test_callback_id(bus_client):
     
     tag_int.add_callback_id(id_callback)
     tag_int.id = 42
+    # Setting the id runs the id callback.
     assert result == 42
     
     tag_int.del_callback_id(id_callback)
     result = None
     tag_int.id = 43
+    # A removed id callback does not run.
     assert result is None
 
 
-def test_check_none_value(bus_client):
+@pytest.mark.asyncio
+async def test_check_none_value(bus_client):
     """Test check_none_value class method."""
     tag_int = TagInt('tag_check_none_1')
     tag_float = TagFloat('tag_check_none_2')
@@ -429,7 +465,8 @@ def test_check_none_value(bus_client):
     assert set(none_list) == {'tag_check_none_2', 'tag_check_none_3'}
 
 
-def test_packed_value(bus_client):
+@pytest.mark.asyncio
+async def test_packed_value(bus_client):
     """Test packed_value and set_packed_value for all tag types."""
     time_us = int(time.time() * 1e6)
     
@@ -437,6 +474,7 @@ def test_packed_value(bus_client):
     ti = TagInt('tag_packed_int')
     ti.set_value(42, time_us, 0)
     pv = ti.packed_value
+    # Int packs, unpacks and rejects another type.
     assert pv == struct.pack('!Bq', pc.TYPE.INT, 42)
     pv_mod = pv[:1] + struct.pack('!q', 99)
     ti.set_packed_value(pv_mod, time_us, 0)
@@ -451,6 +489,7 @@ def test_packed_value(bus_client):
     tf = TagFloat('tag_packed_float')
     tf.set_value(3.14, time_us, 0)
     pv = tf.packed_value
+    # Float packs, unpacks and rejects another type.
     assert pv == struct.pack('!Bd', pc.TYPE.FLOAT, 3.14)
     pv_mod = pv[:1] + struct.pack('!d', 2.71)
     tf.set_packed_value(pv_mod, time_us, 0)
@@ -465,6 +504,7 @@ def test_packed_value(bus_client):
     ts = TagStr('tag_packed_str')
     ts.set_value('hello', time_us, 0)
     pv = ts.packed_value
+    # Str packs, unpacks and rejects another type.
     assert pv == struct.pack(f'!B{len("hello")}s', pc.TYPE.STR, b'hello')
     pv_mod = pv[:1] + b'world'
     ts.set_packed_value(pv_mod, time_us, 0)
@@ -479,6 +519,7 @@ def test_packed_value(bus_client):
     tb = TagBytes('tag_packed_bytes')
     tb.set_value(b'abc', time_us, 0)
     pv = tb.packed_value
+    # Bytes packs, unpacks and rejects another type.
     assert pv == struct.pack(f'!B{len(b"abc")}s', pc.TYPE.BYTES, b'abc')
     pv_mod = pv[:1] + b'xyz'
     tb.set_packed_value(pv_mod, time_us, 0)
@@ -494,6 +535,7 @@ def test_packed_value(bus_client):
     tl.set_value([1, 2], time_us, 0)
     pv = tl.packed_value
     json_bytes = b'[1, 2]'
+    # List packs, unpacks and rejects another type.
     assert pv == struct.pack(f'!B{len(json_bytes)}s', pc.TYPE.JSON, json_bytes)
     pv_mod = pv[:1] + b'[3, 4]'
     tl.set_packed_value(pv_mod, time_us, 0)
@@ -509,6 +551,7 @@ def test_packed_value(bus_client):
     td.set_value({'a': 1}, time_us, 0)
     pv = td.packed_value
     json_bytes = b'{"a": 1}'
+    # Dict packs, unpacks and rejects another type.
     assert pv == struct.pack(f'!B{len(json_bytes)}s', pc.TYPE.JSON, json_bytes)
     pv_mod = pv[:1] + b'{"b": 2}'
     td.set_packed_value(pv_mod, time_us, 0)
@@ -520,7 +563,8 @@ def test_packed_value(bus_client):
         assert True
 
 
-def test_none_value(bus_client):
+@pytest.mark.asyncio
+async def test_none_value(bus_client):
     """Test value getters and setters when value is None."""
     tf = TagFloat('tag_none_float')
     try:
@@ -529,6 +573,7 @@ def test_none_value(bus_client):
     except SystemExit:
         assert True
     tf.value = 1.5
+    # A None float tag reads back once set.
     assert tf.value == 1.5
     
     ts = TagStr('tag_none_str')
@@ -538,6 +583,7 @@ def test_none_value(bus_client):
     except SystemExit:
         assert True
     ts.value = 'test'
+    # A None str tag reads back once set.
     assert ts.value == 'test'
     
     tb = TagBytes('tag_none_bytes')
@@ -547,6 +593,7 @@ def test_none_value(bus_client):
     except SystemExit:
         assert True
     tb.value = b'data'
+    # A None bytes tag reads back once set.
     assert tb.value == b'data'
     
     tl = TagList('tag_none_list')
@@ -556,6 +603,7 @@ def test_none_value(bus_client):
     except SystemExit:
         assert True
     tl.value = [1, 2, 3]
+    # A None list tag reads back once set.
     assert tl.value == [1, 2, 3]
     
     td = TagDict('tag_none_dict')
@@ -565,5 +613,6 @@ def test_none_value(bus_client):
     except SystemExit:
         assert True
     td.value = {'key': 'val'}
+    # A None dict tag reads back once set.
     assert td.value == {'key': 'val'}
 
