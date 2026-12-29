@@ -1,7 +1,10 @@
 '''Tests for callout components.'''
+import asyncio
 import time
+import pytest
+from pymscada.bus_client_tag import TagDict
 from pymscada.callout import ALM, Callout, CalloutAlarm, CalloutCallee
-from pymscada.tag import Tag
+from tests.test_bus_server import bus_server, client_tags
 
 CALLEES = [
     {'name': 'The Dude', 'sms': '+100'},
@@ -87,18 +90,13 @@ def test_callee_in_group():
     # assert not callee_in_group(empty_1, freddy, GROUPS)
     # assert not callee_in_group(empty_2, freddy, GROUPS)
 
-def test_callout():
+@pytest.mark.asyncio
+async def test_callout(bus_server):
     '''Callout sends SMS for assigned alarms.'''
     BUS_ID = 999
-    alarms_tag = Tag('alarm_tag', dict)
-    sms_send_tag = Tag('send_tag', dict)
-    sms_recv_tag = Tag('recv_tag', dict)
-    alarms_tag.value = {}
-    sms_send_tag.value = {}
-    sms_recv_tag.value = {}
     sms_sent = []
 
-    def cb(tag: Tag):
+    def cb(tag: TagDict):
         if not isinstance(tag.value, dict) or \
                 'message' not in tag.value or \
                 'number' not in tag.value:
@@ -122,22 +120,27 @@ def test_callout():
                          'alarms': alarms,
                          'reminders': reminders})
 
-    sms_send_tag.add_callback(cb, BUS_ID)
     callout = Callout(
-        bus_ip=None,
-        alarms_tag=alarms_tag.name,
-        sms_send_tag=sms_send_tag.name,
-        sms_recv_tag=sms_recv_tag.name,
+        bus_port=bus_server,
+        alarms_tag='callout_alarm_tag',
+        sms_send_tag='callout_send_tag',
+        sms_recv_tag='callout_recv_tag',
         callees=CALLEES,
         # groups=GROUPS,
         escalation=ESCALATION
     )
+    alarms_tag = TagDict('callout_alarm_tag')
+    TagDict('callout_send_tag').add_callback(cb, BUS_ID)
+    await callout.start()
+    async with asyncio.timeout(5):
+        while alarms_tag.id is None:
+            await asyncio.sleep(0.1)
     callout.callees[0].role = 'On Call'
     callout.callees[0].delay_ms = 60000
     callout.callees[1].role = 'Backup'
     callout.callees[1].delay_ms = 180000
     for alarm in ALARMS:
-        alarms_tag.value = alarm, 10000, BUS_ID
+        alarms_tag.set_value(alarm, 10000, BUS_ID)
     callout.check_alarms()
     assert len(sms_sent) == 2  # +102 never gets an alarm
     assert sms_sent[0]['number'] == '+100'
@@ -147,3 +150,5 @@ def test_callout():
     assert sms_sent[1]['number'] == '+101'
     for message in ['Tower 1 Fault']:
         assert message in sms_sent[1]['alarms']
+    await callout.periodic.stop()
+    await callout.busclient.shutdown()

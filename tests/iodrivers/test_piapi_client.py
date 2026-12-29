@@ -5,12 +5,13 @@ import os
 import time
 from pymscada.iodrivers.piapi_client import PIWebAPIClient
 from pymscada.bus_client_tag import TagTyped, TagFloat
+from tests.test_bus_server import bus_server, client_tags
 
 BUS_ID = 999
 
 
 @pytest_asyncio.fixture
-async def piapi_client():
+async def piapi_client(bus_server, request):
     """Create PIWebAPIClient instance."""
     url = os.getenv('MSCADA_PI_URL')
     webid_5min = os.getenv('MSCADA_PI_WEBID_5MIN')
@@ -28,25 +29,26 @@ async def piapi_client():
             {'name': 'RT', 'webid': webid_real_time, 'averaging': 0}
         ]
     }
+    prefix = request.node.name
     tags_config = {
-        'I_An_G1_MW': {
+        f'{prefix}_I_An_G1_MW': {
             'pi_point': 'AnG1.AIMw',
             'webid_name': '5M',
             'mode': 'r'
         },
-        'I_Ko_Gn_MW': {
+        f'{prefix}_I_Ko_Gn_MW': {
             'pi_point': 'KoGn.AIkW',
             'webid_name': '5M',
             'mode': 'r',
             'scale': 1000
         },
-        'I_OtOs_Test': {
+        f'{prefix}_I_OtOs_Test': {
             'pi_point': 'OtOs.Test',
             'webid_name': 'RT',
             'mode': 'rw'
         }
     }
-    client = PIWebAPIClient(bus_ip=None, bus_port=None, api=api_config,
+    client = PIWebAPIClient(bus_port=bus_server, api=api_config,
                             tags=tags_config)
     await client.start()
     while True:
@@ -54,25 +56,27 @@ async def piapi_client():
         if not any(client.connector.first.values()):
             break
     await asyncio.sleep(0.2)
-    return client
+    yield client
+    await client.busclient.shutdown()
 
 
 @pytest.mark.asyncio
-async def test_piapi_client_create(piapi_client):
+async def test_piapi_client_create(piapi_client, request):
     """Test creating PIWebAPIClient instance."""
     assert piapi_client is not None
     received_tags = {}
     for pi_link in piapi_client.mapping.pi_links.values():
         if pi_link.read_tag is not None:
             received_tags[pi_link.read_tag.name] = pi_link.read_tag
-    assert type(received_tags['I_An_G1_MW'].value) == float
-    assert type(received_tags['I_Ko_Gn_MW'].value) == float
-    assert type(received_tags['I_OtOs_Test'].value) == float 
+    prefix = request.node.name
+    assert type(received_tags[f'{prefix}_I_An_G1_MW'].value) == float
+    assert type(received_tags[f'{prefix}_I_Ko_Gn_MW'].value) == float
+    assert type(received_tags[f'{prefix}_I_OtOs_Test'].value) == float 
 
 @pytest.mark.asyncio
-async def test_piapi_client_tag(piapi_client):
+async def test_piapi_client_tag(piapi_client, request):
     """Test writing to PIWebAPIClient instance."""
-    tag = TagFloat('I_OtOs_Test')
+    tag = TagFloat(f'{request.node.name}_I_OtOs_Test')
     assert type(tag.value) == float
     old_value = tag.value
     new_value = old_value + 15.1

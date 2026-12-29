@@ -1,10 +1,12 @@
 """Test Alarms."""
 from pathlib import Path
 import pytest
+import pytest_asyncio
 import time
 from pymscada.alarms import Alarms, ALM, INF, split_operator, \
     standardise_tag_info
 from pymscada.tag import Tag
+from tests.test_bus_server import bus_server, client_tags
 
 
 def test_split_operator():
@@ -43,8 +45,8 @@ def test_standardise_tag_info():
     assert tag['id'] is None
 
 
-@pytest.fixture(scope='module')
-def alarms_db():
+@pytest_asyncio.fixture
+async def alarms_db(bus_server):
     """Create a fixture for DB access."""
     tag_info = {
         'localhost_ping': {
@@ -64,24 +66,27 @@ def alarms_db():
     db_path = Path('tests/test_assets/alarms.sqlite')
     db_path.parent.mkdir(parents=True, exist_ok=True)
     db_path.unlink(missing_ok=True)
-    return Alarms(bus_ip=None, bus_port=None,
-                 db=str(db_path),
-                 tag_info=tag_info)
+    alarms = Alarms(bus_port=bus_server, db=str(db_path), tag_info=tag_info)
+    await alarms.start()
+    yield alarms
+    await alarms.periodic.stop()
+    await alarms.busclient.shutdown()
+    alarms.connection.close()
 
 
-@pytest.fixture(scope='module')
+@pytest.fixture
 def alarms_tag():
     """Create the RTA tag."""
     return Tag('__alarms__', dict)
 
 
-@pytest.fixture(scope='module')
+@pytest.fixture
 def reply_tag():
     """Create the reply tag."""
     return Tag('__wwwserver__', dict)
 
 
-@pytest.fixture(scope='module')
+@pytest.fixture
 def alarm_values(alarms_tag):
     """Collect callback updates and attach callback to the alarms tag."""
     BUS_ID = 900

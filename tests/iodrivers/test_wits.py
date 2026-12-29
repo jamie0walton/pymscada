@@ -4,12 +4,13 @@ import pytest
 import time
 from pymscada.iodrivers.witsapi import WitsAPIClient
 from pymscada.tag import Tag
+from tests.test_bus_server import bus_server, client_tags
 
 BUS_ID = 999
 
 
 @pytest.mark.asyncio
-async def test_wits_api():
+async def test_wits_api(bus_server):
     """Test reading pricing data from WITS API."""
     client_id = os.getenv('MSCADA_WITS_CLIENT_ID')
     client_secret = os.getenv('MSCADA_WITS_CLIENT_SECRET')
@@ -35,9 +36,9 @@ async def test_wits_api():
 
     tag = Tag('MAT1101', float)
     tag.add_callback(callback, BUS_ID)
-    client = WitsAPIClient(bus_ip=None, api=api_config)
+    client = WitsAPIClient(bus_port=bus_server, api=api_config)
     try:
-        handle_task = asyncio.create_task(client.handle_response())
+        await client.start()
         t0 = int(time.time()* 1000000)
         await client.fetch_data()
         await asyncio.sleep(2)
@@ -55,6 +56,8 @@ async def test_wits_api():
         assert past_count > 4, "Not enough past values received"
         assert future_count > 4, "Not enough future values received"
     finally:
-        handle_task.cancel()
+        client.handle.cancel()
+        await client.periodic.stop()
+        await client.busclient.shutdown()
         if client.session:
             await client.session.close()

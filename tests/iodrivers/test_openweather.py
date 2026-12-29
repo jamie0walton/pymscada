@@ -2,10 +2,11 @@ import asyncio
 import os
 import pytest
 from pymscada.iodrivers.openweather import OpenWeatherClient
+from tests.test_bus_server import bus_server, client_tags
 
 
 @pytest.mark.asyncio
-async def test_openweather_temperature():
+async def test_openweather_temperature(bus_server):
     """Test reading current temperature from OpenWeather API."""
     api_key = os.getenv('MSCADA_OPENWEATHERMAP_API_KEY')
     if not api_key:
@@ -20,9 +21,9 @@ async def test_openweather_temperature():
     }
     tags = ['London_Temp', 'London_Temp_01', 'London_Temp_02',
             'London_Temp_03']
-    client = OpenWeatherClient(bus_ip=None, api=api_config, tags=tags)
+    client = OpenWeatherClient(bus_port=bus_server, api=api_config, tags=tags)
     try:
-        handle_task = asyncio.create_task(client.handle_response())
+        await client.start()
         await client.fetch_current_data()
         await client.fetch_forecast_data()
         await asyncio.sleep(2)
@@ -42,6 +43,8 @@ async def test_openweather_temperature():
         assert -50 <= current_temp <= 50, f'Current temp {current_temp}°C' \
             ' should be in a reasonable range'
     finally:
-        handle_task.cancel()
+        client.handle.cancel()
+        await client.periodic.stop()
+        await client.busclient.shutdown()
         if client.session:
             await client.session.close()

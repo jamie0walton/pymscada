@@ -42,7 +42,7 @@ class BusClient:
     the client dies. A connection is mandatory for the client to run.
     """
 
-    def __init__(self, ip: str | None = '127.0.0.1', port: int | None = 1324,
+    def __init__(self, ip: str = '127.0.0.1', port: int = 1324,
                  module: str = '_unset_'):
         """Create bus server."""
         self.ip = ip
@@ -113,8 +113,6 @@ class BusClient:
         self.to_get_id[tag.name] = tag
         if not tag.is_none:
             self.to_publish[tag.name] = tag
-        if self.ip is None or self.port is None:
-            return
         if self.writer is None:
             self.to_get_id[tag.name] = tag
             return
@@ -226,9 +224,6 @@ class BusClient:
 
     async def start(self):
         """Start async."""
-        if self.ip is None or self.port is None:
-            logging.warning('busclient in pytest mode, no ip or port')
-            return
         await self.open_connection()
         BusTask(self.read())
 

@@ -2,25 +2,30 @@
 # import asyncio
 from pathlib import Path
 import pytest
-# import pytest_asyncio
+import pytest_asyncio
 from pymscada.opnotes import OpNotes
 from pymscada.tag import Tag
+from tests.test_bus_server import bus_server, client_tags
 
 
-@pytest.fixture(scope='module')
-def opnotes_db():
+@pytest_asyncio.fixture
+async def opnotes_db(bus_server):
     """Create a fixture for DB access."""
     Path('tests/test_assets/db.sqlite').unlink(missing_ok=True)
-    return OpNotes(bus_ip=None, db='tests/test_assets/db.sqlite')
+    opnotes = OpNotes(bus_port=bus_server, db='tests/test_assets/db.sqlite')
+    await opnotes.start()
+    yield opnotes
+    await opnotes.busclient.shutdown()
+    opnotes.connection.close()
 
 
-@pytest.fixture(scope='module')
+@pytest.fixture
 def opnotes_tag():
     """Create the RTA tag."""
     return Tag('__opnotes__', dict)
 
 
-@pytest.fixture(scope='module')
+@pytest.fixture
 def reply_tag():
     """Create the reply tag."""
     return Tag('__wwwserver__', dict)

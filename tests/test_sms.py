@@ -6,6 +6,7 @@ import socket
 import pytest
 from pymscada.iodrivers.sms import SMS, RUT241
 from pymscada.tag import Tag
+from tests.test_bus_server import bus_server, client_tags
 
 
 # set your username, password and phone number in the environment
@@ -67,7 +68,7 @@ async def test_rut241_listen_sms(env):
 
 @pytest.mark.asyncio
 @pytest.mark.skip
-async def test_sms_send_recv(env):
+async def test_sms_send_recv(env, bus_server):
     BUS_ID = 999
     event = asyncio.Event()
     data = None
@@ -87,7 +88,7 @@ async def test_sms_send_recv(env):
     send = Tag('send', dict)
     recv = Tag('recv', dict)
     recv.add_callback(callback, BUS_ID)
-    sms = SMS(bus_ip=None, bus_port=None,
+    sms = SMS(bus_port=bus_server,
               sms_send_tag='send',
               sms_recv_tag='recv',
               modem=env['modem'], modem_ip=env['modem_ip'],
@@ -102,3 +103,6 @@ async def test_sms_send_recv(env):
     assert data is not None
     assert data['number'] == env['phone']
     assert len(data['message']) > 0
+    await sms.periodic.stop()
+    await sms.modem.stop_listening()
+    await sms.busclient.shutdown()

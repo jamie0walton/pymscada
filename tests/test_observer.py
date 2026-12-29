@@ -1,10 +1,11 @@
 """Test Observer class."""
 import pytest
+import pytest_asyncio
 import time
 import yaml
-from pymscada.bus_client import BusClient
 from pymscada.bus_client_tag import TagFloat, TagInt
 from pymscada.observer import Observer, Valve
+from tests.test_bus_server import bus_server, client_tags
 
 BUS_ID = 999
 CONFIG_YAML = """
@@ -325,25 +326,30 @@ model:
 CONFIG = yaml.safe_load(CONFIG_YAML)
 
 
-@pytest.fixture(scope='module')
-def o():
-    """Create BusClient and set callback, but never start it."""
-    _client = BusClient(None, None)
-    observer = Observer(bus_ip=None, **CONFIG)
+@pytest_asyncio.fixture
+async def o(bus_server, request):
+    """Create Observer with its BusClient connected to the bus server."""
+    model = {
+        name: {k: f'{request.node.name}_{v}' if k.endswith('_tag') else v
+               for k, v in element.items()}
+        for name, element in CONFIG['model'].items()}
+    observer = Observer(bus_port=bus_server, model=model)
+    await observer.busclient.start()
     for name, config in observer.model_config.items():
         observer.add_element(name, config)
     yield observer
+    await observer.busclient.shutdown()
 
 
-@pytest.fixture(scope='module')
-def t():
+@pytest.fixture
+def t(o, request):
     """Create all tags from CONFIG."""
     tags = {}
     for _element_name, element_config in CONFIG['model'].items():
         for key, value in element_config.items():
             if key.endswith('_read_tag') or key.endswith('_write_tag'):
                 if value not in tags:
-                    tags[value] = TagFloat(value)
+                    tags[value] = TagFloat(f'{request.node.name}_{value}')
     yield tags
 
 
@@ -420,6 +426,9 @@ def test_storage_rain_est(o, t):
     outflow = o.model['Aniwhenua_G1']
     inflow.link()
     outflow.link()
+    river = o.model['Upper']
+    river.link()
+    river.outflow = 12.3
     inflow.flow = 40.0
     outflow.flow = 50.0
     storage.level = 146.70
