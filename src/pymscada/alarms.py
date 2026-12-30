@@ -5,7 +5,7 @@ import socket
 import time
 from pymscada.bus_client import BusClient
 from pymscada.periodic import Periodic
-from pymscada.tag import Tag, TYPES
+from pymscada.bus_client_tag import TagFloat, TagInt, TagDict, TYPES
 
 ALM = 0
 RTN = 1
@@ -107,7 +107,10 @@ class Alarm():
     def __init__(self, tagname: str, tag: dict, alarm: str, state_cb):
         """Initialize alarm with tag and condition(s)."""
         self.alarm_id = f'{tagname} {alarm}'
-        self.tag = Tag(tagname, tag['type'])
+        if tag['type'] == float:
+            self.tag = TagFloat(tagname)
+        elif tag['type'] == int:
+            self.tag = TagInt(tagname)
         self.tag.desc = tag['desc']
         self.tag.dp = tag['dp']
         self.tag.units = tag['units']
@@ -119,31 +122,30 @@ class Alarm():
         self.in_alarm = False
         self.disabled_until = 0
 
-    def callback(self, tag: Tag):
+    def callback(self, tag: TagInt | TagFloat):
         """Handle tag value changes and generate ALM/RTN messages."""
         if tag.value is None or self.disabled_until == -1 or \
                 tag.time_us < self.disabled_until:
             return
-        value = float(tag.value)
         new_in_alarm = False
         op = self.alarm['operator']
         if op == '>':
-            new_in_alarm = value > self.alarm['value']
+            new_in_alarm = tag.value > self.alarm['value']
         elif op == '<':
-            new_in_alarm = value < self.alarm['value']
+            new_in_alarm = tag.value < self.alarm['value']
         elif op == '==':
-            new_in_alarm = value == self.alarm['value']
+            new_in_alarm = tag.value == self.alarm['value']
         elif op == '>=':
-            new_in_alarm = value >= self.alarm['value']
+            new_in_alarm = tag.value >= self.alarm['value']
         elif op == '<=':
-            new_in_alarm = value <= self.alarm['value']
+            new_in_alarm = tag.value <= self.alarm['value']
         if new_in_alarm == self.in_alarm:
             return
         if new_in_alarm:
             if self.alarm['for'] > 0:
                 self.state_cb(self, TIMING)
                 self.timing_us = tag.time_us
-                self.timing_value = value
+                self.timing_value = tag.value
             else:
                 self.state_cb(self, ALM)
         else:
@@ -165,8 +167,8 @@ class Alarms:
 
     def __init__(
         self,
-        bus_ip: str | None = '127.0.0.1',
-        bus_port: int | None = 1324,
+        bus_ip: str = '127.0.0.1',
+        bus_port: int = 1324,
         db: str | None = None,
         table: str = 'alarms',
         tag_info: dict[str, dict] = {},
@@ -184,17 +186,14 @@ class Alarms:
         """
         if db is None:
             raise SystemExit('Alarms db must be defined')
-        if bus_ip is None:
-            logging.warning('Alarms has bus_ip=None, only use for testing')
-        else:
-            try:
-                socket.gethostbyname(bus_ip)
-            except socket.gaierror as e:
-                raise ValueError(f'Cannot resolve IP/hostname: {e}')
-            if not isinstance(bus_port, int):
-                raise TypeError('bus_port must be an integer')
-            if not 1024 <= bus_port <= 65535:
-                raise ValueError('bus_port must be between 1024 and 65535')
+        try:
+            socket.gethostbyname(bus_ip)
+        except socket.gaierror as e:
+            raise ValueError(f'Cannot resolve IP/hostname: {e}')
+        if not isinstance(bus_port, int):
+            raise TypeError('bus_port must be an integer')
+        if not 1024 <= bus_port <= 65535:
+            raise ValueError('bus_port must be between 1024 and 65535')
         if not isinstance(rta_tag, str) or not rta_tag:
             raise ValueError('rta_tag must be a non-empty string')
         if not isinstance(table, str) or not table:
@@ -204,6 +203,7 @@ class Alarms:
         self.alarms: list[Alarm] = []
         self.checking_alarms: list[Alarm] = []
         self.in_alarm: list[Alarm] = []
+        self.busclient = BusClient(bus_ip, bus_port, module='Alarms')
         for tagname, tag in tag_info.items():
             standardise_tag_info(tagname, tag)
             if 'alarm' not in tag or tag['type'] not in (int, float):
@@ -211,8 +211,7 @@ class Alarms:
             for alarm in tag['alarm']:
                 new_alarm = Alarm(tagname, tag, alarm, self.state_cb)
                 self.alarms.append(new_alarm)
-        self.busclient = BusClient(bus_ip, bus_port, module='Alarms')
-        self.rta = Tag(rta_tag, dict)
+        self.rta = TagDict(rta_tag)
         self.rta.value = {'__rta_id__': 0}
         self.busclient.add_callback_rta(rta_tag, self.rta_cb)
         self.busclient.add_tag(self.rta)
