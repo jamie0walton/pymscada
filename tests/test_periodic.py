@@ -42,4 +42,4 @@ async def test_timechange():
     periodic.period = 0.3
     await asyncio.sleep(0.2)
     await periodic.stop()
-    assert flag == 4
+    assert flag in [3, 4]

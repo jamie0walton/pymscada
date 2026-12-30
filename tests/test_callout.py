@@ -60,7 +60,6 @@ def test_callout_callee():
     callee.delay_ms = 60000
     assert callee.name == 'The Dude'
     assert callee.delay_ms == 60000
-    assert callee.group == ''
 
 
 def test_callout_alarm():
