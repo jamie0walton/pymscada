@@ -87,6 +87,23 @@ def bus_server():
 
 
 @pytest_asyncio.fixture
+async def raw_connect(bus_server):
+    """Open raw bus connection."""
+    writers = []
+
+    async def open_bus():
+        """Return a new connection and bus port."""
+        reader, writer = await asyncio.open_connection('127.0.0.1', bus_server)
+        writers.append(writer)
+        return Bus(reader, writer), bus_server
+
+    yield open_bus
+    for writer in writers:
+        writer.close()
+        await writer.wait_closed()
+
+
+@pytest_asyncio.fixture
 async def bus_client(bus_server):
     """Connection to the server process."""
     connection = Bus(*await asyncio.open_connection('127.0.0.1', bus_server))

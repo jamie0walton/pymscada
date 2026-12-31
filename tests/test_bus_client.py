@@ -21,30 +21,36 @@ async def watch(bus, name):
 
 
 @pytest.mark.asyncio
-async def test_write_data_none(bus_server, connect):
+async def test_write_int(raw_connect):
     """Test write() method with data=None."""
-    bus = await connect()
-    await watch(bus, b'test_int')
-    client = BusClient(port=bus_server)
+    bus, port = await raw_connect()
+    tag_id = await watch(bus, b'test_int')
+    # setup the test client
+    client = BusClient(port=port)
     await client.start()
     client_tag = TagInt('test_int')
-    client_tag.value = 5
-    assert await bus.read_full() == (pc.COMMAND.SET, client_tag.id,
-                                     client_tag.time_us,
-                                     client_tag.packed_value)
+    for i in range(5):
+        # write with BusClient
+        client_tag.value = i
+        # check the subscribed reader
+        sub = await bus.read_full()
+        assert sub == (pc.COMMAND.SET, tag_id, client_tag.time_us,
+                    client_tag.packed_value)
     await client.shutdown()
 
 
 @pytest.mark.asyncio
-async def test_bus_client_rta(bus_server, connect):
+async def test_bus_client_rta(raw_connect):
     """test RTA messaging."""
-    rta_queue = asyncio.Queue()
-    bus = await connect()
+    bus, port = await raw_connect()
     tag_id = await watch(bus, b'rta_test')
-    client = BusClient(port=bus_server)
+    # setup the test client
+    rta_queue = asyncio.Queue()
+    client = BusClient(port=port)
     await client.start()
     author_tag = TagDict('rta_test')
     author_tag.value = {'test': 'data'}
+    # check the subscribed reader
     assert (await bus.read_full())[3] == author_tag.packed_value
     client.add_callback_rta('rta_test', rta_queue.put_nowait)
     request = {'action': 'test', 'value': 42}
@@ -56,17 +62,18 @@ async def test_bus_client_rta(bus_server, connect):
 
 
 @pytest.mark.asyncio
-async def test_receive_max_len(bus_server, connect):
+async def test_receive_max_len(raw_connect):
     """BusClient receives a value of exactly MAX_LEN bytes."""
+    bus, port = await raw_connect()
+    tag_id = await bus.get_id(b'max_len')
+    # setup the test client
     queue = asyncio.Queue()
     value = {'v': 'x' * (pc.MAX_LEN - 10)}
     data = bytes([pc.TYPE.JSON]) + json.dumps(value).encode()
     assert len(data) == pc.MAX_LEN
-    bus = await connect()
-    tag_id = await bus.get_id(b'max_len')
     bus.write(pc.COMMAND.SET, tag_id, data)
     bus.write(pc.COMMAND.SET, tag_id, b'')
-    client = BusClient(port=bus_server)
+    client = BusClient(port=port)
     await client.start()
     tag = TagDict('max_len')
     tag.add_callback(queue.put_nowait)
