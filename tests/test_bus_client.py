@@ -21,12 +21,12 @@ async def watch(bus, name):
 
 
 @pytest.mark.asyncio
-async def test_write_int(raw_connect):
+async def test_write_int(connect, bus_server):
     """Test write() method with data=None."""
-    bus, port = await raw_connect()
+    bus = await connect()
     tag_id = await watch(bus, b'test_int')
     # setup the test client
-    client = BusClient(port=port)
+    client = BusClient(port=bus_server)
     await client.start()
     client_tag = TagInt('test_int')
     for i in range(5):
@@ -40,13 +40,13 @@ async def test_write_int(raw_connect):
 
 
 @pytest.mark.asyncio
-async def test_bus_client_rta(raw_connect):
+async def test_bus_client_rta(connect, bus_server):
     """test RTA messaging."""
-    bus, port = await raw_connect()
+    bus = await connect()
     tag_id = await watch(bus, b'rta_test')
     # setup the test client
     rta_queue = asyncio.Queue()
-    client = BusClient(port=port)
+    client = BusClient(port=bus_server)
     await client.start()
     author_tag = TagDict('rta_test')
     author_tag.value = {'test': 'data'}
@@ -62,9 +62,9 @@ async def test_bus_client_rta(raw_connect):
 
 
 @pytest.mark.asyncio
-async def test_receive_max_len(raw_connect):
+async def test_receive_max_len(connect, bus_server):
     """BusClient receives a value of exactly MAX_LEN bytes."""
-    bus, port = await raw_connect()
+    bus = await connect()
     tag_id = await bus.get_id(b'max_len')
     # setup the test client
     queue = asyncio.Queue()
@@ -73,7 +73,7 @@ async def test_receive_max_len(raw_connect):
     assert len(data) == pc.MAX_LEN
     bus.write(pc.COMMAND.SET, tag_id, data)
     bus.write(pc.COMMAND.SET, tag_id, b'')
-    client = BusClient(port=port)
+    client = BusClient(port=bus_server)
     await client.start()
     tag = TagDict('max_len')
     tag.add_callback(queue.put_nowait)

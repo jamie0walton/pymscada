@@ -14,27 +14,18 @@ from pymscada.bus_client_tag import TagTyped, TagInt, TagFloat, TagStr, \
 import pymscada.protocol_constants as pc
 
 
-@pytest_asyncio.fixture
-async def bus_client(bus_server):
-    """Connect BusClient to the bus server."""
-    client = BusClient(port=bus_server)
-    await client.start()
-    yield client
-    await client.shutdown()
-
-
 def test_missing_bus():
     """Check that a missing bus raises an error."""
     TagTyped.del_bus_callback()  # required when other tests set the callback.
     try:
-        tag_int = TagInt('failme')
-        pytest.fail("SystemExit should be raised with not bus client.")
+        _tag_int = TagInt('failme')
+        pytest.fail("Should raise SystemExit when bus client missing.")
     except SystemExit:
         assert True
 
 
 @pytest.mark.asyncio
-async def test_callback_errors(bus_client):
+async def test_callback_errors(bus_client_present):
     """Check that recursion raises an error and callback exceptions are raised."""
     tag_int = TagInt('tag_recursive')
     tag_int.value = 10
@@ -79,7 +70,7 @@ async def test_callback_errors(bus_client):
 
 
 @pytest.mark.asyncio
-async def test_create_tags(bus_client):
+async def test_create_tags(bus_client_present):
     """Check creation for all types, singleton behavior, and None handling."""
     # Test that tags can be created for all types
     tag_int = TagInt('tag_int_0')
@@ -123,7 +114,7 @@ async def test_create_tags(bus_client):
 
 
 @pytest.mark.asyncio
-async def test_deadband(bus_client):
+async def test_deadband(bus_client_present):
     """Test deadband operation for int and float."""
     # Test float deadband
     tag_float = TagFloat('tag_float_deadband')
@@ -167,7 +158,7 @@ async def test_deadband(bus_client):
 
 
 @pytest.mark.asyncio
-async def test_history(bus_client):
+async def test_history(bus_client_present):
     """Test history for int and float."""
     time_us = int(time.time() * 1e6) # ensure timestamps change with offset
     # Test float history
@@ -216,7 +207,7 @@ async def test_history(bus_client):
 
 
 @pytest.mark.asyncio
-async def test_callbacks(bus_client):
+async def test_callbacks(bus_client_present):
     """Test callbacks for all types."""
     # Test float callback
     time_us = int(time.time() * 1e6)
@@ -270,7 +261,7 @@ async def test_callbacks(bus_client):
 
 
 @pytest.mark.asyncio
-async def test_from_bus(bus_client):
+async def test_from_bus(bus_client_present):
     """Test bus_id filtering for all types."""
     b1_res = None
     b2_res = None
@@ -323,7 +314,7 @@ async def test_from_bus(bus_client):
 
 
 @pytest.mark.asyncio
-async def test_int_specific(bus_client):
+async def test_int_specific(bus_client_present):
     """Test int-specific features: multi, value_min, value_max."""
     tag_int = TagInt('tag_int_multi')
     tag_int.multi = ['zero', 'one', 'two', 'three']
@@ -351,7 +342,7 @@ async def test_int_specific(bus_client):
 
 
 @pytest.mark.asyncio
-async def test_float_specific(bus_client):
+async def test_float_specific(bus_client_present):
     """Test float-specific features: value_min, value_max."""
     tag_float = TagFloat('tag_float_limits2')
     tag_float.value_min = 10.5
@@ -364,7 +355,7 @@ async def test_float_specific(bus_client):
 
 
 @pytest.mark.asyncio
-async def test_list_dict_types(bus_client):
+async def test_list_dict_types(bus_client_present):
     """Test list and dict specific behaviors."""
     tag_list = TagList('tag_list_1')
     tag_dict = TagDict('tag_dict_1')
@@ -408,7 +399,7 @@ async def test_list_dict_types(bus_client):
 
 
 @pytest.mark.asyncio
-async def test_bytes_type(bus_client):
+async def test_bytes_type(bus_client_present):
     """Test bytes specific behavior."""
     tag_bytes = TagBytes('tag_bytes_1')
     tag_bytes.set_value(b'1234567890', int(time.time() * 1e6), 0)
@@ -417,7 +408,7 @@ async def test_bytes_type(bus_client):
 
 
 @pytest.mark.asyncio
-async def test_str_type(bus_client):
+async def test_str_type(bus_client_present):
     """Test str specific behavior."""
     tag_str = TagStr('tag_str_1')
     tag_str.set_value('test string', int(time.time() * 1e6), 0)
@@ -426,7 +417,7 @@ async def test_str_type(bus_client):
 
 
 @pytest.mark.asyncio
-async def test_callback_id(bus_client):
+async def test_callback_id(bus_client_present):
     """Test id callback functionality."""
     tag_int = TagInt('tag_id_cb')
     result = None
@@ -448,7 +439,7 @@ async def test_callback_id(bus_client):
 
 
 @pytest.mark.asyncio
-async def test_check_none_value(bus_client):
+async def test_check_none_value(bus_client_present):
     """Test check_none_value class method."""
     tag_int = TagInt('tag_check_none_1')
     tag_float = TagFloat('tag_check_none_2')
@@ -465,7 +456,7 @@ async def test_check_none_value(bus_client):
 
 
 @pytest.mark.asyncio
-async def test_packed_value(bus_client):
+async def test_packed_value(bus_client_present):
     """Test packed_value and set_packed_value for all tag types."""
     time_us = int(time.time() * 1e6)
     
@@ -563,7 +554,7 @@ async def test_packed_value(bus_client):
 
 
 @pytest.mark.asyncio
-async def test_none_value(bus_client):
+async def test_none_value(bus_client_present):
     """Test value getters and setters when value is None."""
     tf = TagFloat('tag_none_float')
     try:

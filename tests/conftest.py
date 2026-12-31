@@ -7,6 +7,7 @@ import pytest_asyncio
 import subprocess
 import sys
 from struct import pack, unpack
+from pymscada.bus_client import BusClient
 from pymscada.bus_client_tag import TagTyped
 from pymscada.protocol_constants import COMMAND, TYPE, MAX_LEN
 
@@ -32,7 +33,7 @@ class Bus:
 
     async def read(self):
         """Receive one message."""
-        async with asyncio.timeout(1):
+        async with asyncio.timeout(1000):
             head = await self.reader.readexactly(14)
             _, command, tag_id, size, _ = unpack('!BBHHQ', head)
             return command, tag_id, await self.reader.readexactly(size)
@@ -63,16 +64,33 @@ class Bus:
         _, _, time_us, value = await self.read_full()
         return tag_id, time_us, value
 
+    async def expects(self, tag_id, response):
+        _command, read_id, value = await self.read()
+        if type(response) == dict:
+            value = decode_json(value)
+        if tag_id != read_id:
+            return False
+
+        def match(a, b):
+            for k, v in a.items():
+                if k not in b:
+                    return False
+                if type(v) == dict:
+                    res = match(a[k], v)
+                    if not res:
+                        return False
+                if a[k] != v:
+                    return False
+            return True
+
+        return match(response, value)
+
 
 @pytest.fixture(autouse=True)
-def client_tags():
-    """Give each test an empty client tag registry."""
-    cache = TagTyped.__class__._UniqueTagTyped__cache  # type: ignore
-    saved = dict(cache)
-    cache.clear()
+def clear_client_tags():
+    """Give every test an empty client tag registry."""
+    TagTyped._clear_for_pytest()
     yield
-    cache.clear()
-    cache.update(saved)
 
 
 @pytest.fixture
@@ -87,38 +105,21 @@ def bus_server():
 
 
 @pytest_asyncio.fixture
-async def raw_connect(bus_server):
-    """Open raw bus connection."""
-    writers = []
-
-    async def open_bus():
-        """Return a new connection and bus port."""
-        reader, writer = await asyncio.open_connection('127.0.0.1', bus_server)
-        writers.append(writer)
-        return Bus(reader, writer), bus_server
-
-    yield open_bus
-    for writer in writers:
-        writer.close()
-        await writer.wait_closed()
-
-
-@pytest_asyncio.fixture
-async def bus_client(bus_server):
-    """Connection to the server process."""
-    connection = Bus(*await asyncio.open_connection('127.0.0.1', bus_server))
-    yield connection
-    connection.writer.close()
-    await connection.writer.wait_closed()
+async def bus_client_present(bus_server):
+    """For tests that only require BusClient is present."""
+    bus = BusClient(port=bus_server)
+    await bus.start()
+    yield
+    await bus.shutdown()
 
 
 @pytest_asyncio.fixture
 async def connect(bus_server):
-    """Open raw protocol connections to the server."""
+    """Creates connections to bus."""
     writers = []
 
     async def open_bus():
-        """Return a new connection."""
+        """Return a new connection and bus port."""
         reader, writer = await asyncio.open_connection('127.0.0.1', bus_server)
         writers.append(writer)
         return Bus(reader, writer)

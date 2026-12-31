@@ -49,6 +49,11 @@ class UniqueTagTyped(type):
         return tag
 
     @classmethod
+    def _clear_for_pytest(cls):
+        """Clear the cache for testing."""
+        cls.__cache.clear()
+
+    @classmethod
     def set_bus_callback(cls, callback: Callable):
         """Set callback for tag notification. Called by BusClient."""
         cls.__bus_callback = callback

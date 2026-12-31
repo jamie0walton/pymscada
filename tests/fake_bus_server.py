@@ -23,7 +23,7 @@ class TestBusServer(BusServer):
         """Initialize the server and feedback tag."""
         super().__init__(port=port)
         self.pytest_tag = BusTag(b'__pytest__')
-        data = json.dumps({}).encode()
+        data = json.dumps({'state': 'started'}).encode()
         self.pytest_tag.value = pack(f'!B{len(data)}s', pc.TYPE.JSON, data)
         self.track_tags()
 
@@ -38,7 +38,7 @@ class TestBusServer(BusServer):
         state = {tag.name.decode(): {
             'id': tag.id,
             'time': tag.time_us,
-            'value': list(tag.value or b''),
+            'value': list(tag.value or b'')
         }}
         data = json.dumps(state).encode()
         value = pack(f'!B{len(data)}s', pc.TYPE.JSON, data)
