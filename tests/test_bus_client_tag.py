@@ -34,7 +34,7 @@ def test_missing_bus():
 
 
 @pytest.mark.asyncio
-async def test_callback_errors(bus_connect):
+async def test_callback_errors(bus_client):
     """Check that recursion raises an error and callback exceptions are raised."""
     tag_int = TagInt('tag_recursive')
     tag_int.value = 10
