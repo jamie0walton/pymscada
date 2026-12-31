@@ -1,12 +1,19 @@
-"""Run an isolated bus server for tests."""
+"""
+Test bus server.
+
+Returns the listening port, either as a stub or with an
+echo client connected for round trip testing.
+
+Bus server testing coverage is via record_coverage().
+"""
 import asyncio
+import coverage
 import json
 import signal
-import sys
 from struct import pack
-import coverage
-import pymscada.protocol_constants as pc
+import sys
 from pymscada.bus_server import BusTags, BusTag, BusServer
+import pymscada.protocol_constants as pc
 
 
 class TestBusServer(BusServer):

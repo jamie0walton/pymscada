@@ -6,7 +6,6 @@ import socket
 import pytest
 from pymscada.iodrivers.sms import SMS, RUT241
 from pymscada.tag import Tag
-from tests.test_bus_server import bus_server, client_tags
 
 
 # set your username, password and phone number in the environment

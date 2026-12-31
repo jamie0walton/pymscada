@@ -2,7 +2,7 @@
 import pytest
 import tempfile
 from textwrap import dedent
-from pymscada.config import Config, get_demo_files
+from pymscada.config import Config
 
 
 def test_Config():

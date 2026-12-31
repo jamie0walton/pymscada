@@ -6,7 +6,6 @@ import time
 from pymscada.alarms import Alarms, ALM, INF, split_operator, \
     standardise_tag_info
 from pymscada.bus_client_tag import TagFloat, TagDict
-from tests.test_bus_server import bus_server, client_tags
 
 
 def test_split_operator():

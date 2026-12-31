@@ -4,7 +4,6 @@ import pytest
 import time
 from pymscada.iodrivers.witsapi import WitsAPIClient
 from pymscada.tag import Tag
-from tests.test_bus_server import bus_server, client_tags
 
 BUS_ID = 999
 

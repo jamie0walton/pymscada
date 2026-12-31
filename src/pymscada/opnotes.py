@@ -4,7 +4,7 @@ import sqlite3  # note that sqlite3 has blocking calls
 import socket
 from datetime import datetime
 from pymscada.bus_client import BusClient
-from pymscada.tag import Tag
+from pymscada.bus_client_tag import TagDict
 
 
 class OpNotes:
@@ -12,7 +12,7 @@ class OpNotes:
 
     def __init__(
         self,
-        bus_ip: str|None = '127.0.0.1',
+        bus_ip: str = '127.0.0.1',
         bus_port: int = 1324,
         db: str | None = None,
         table: str = 'opnotes',
@@ -30,17 +30,14 @@ class OpNotes:
         """
         if db is None:
             raise SystemExit('OpNotes db must be defined')
-        if bus_ip is None:
-            logging.warning('OpNotes has bus_ip=None, only use for testing')
-        else:
-            try:
-                socket.gethostbyname(bus_ip)
-            except socket.gaierror as e:
-                raise ValueError(f'Cannot resolve IP/hostname: {e}')
-            if not isinstance(bus_port, int):
-                raise TypeError('bus_port must be an integer')
-            if not 1024 <= bus_port <= 65535:
-                raise ValueError('bus_port must be between 1024 and 65535')
+        try:
+            socket.gethostbyname(bus_ip)
+        except socket.gaierror as e:
+            raise ValueError(f'Cannot resolve IP/hostname: {e}')
+        if not isinstance(bus_port, int):
+            raise TypeError('bus_port must be an integer')
+        if not 1024 <= bus_port <= 65535:
+            raise ValueError('bus_port must be between 1024 and 65535')
         if not isinstance(rta_tag, str) or not rta_tag:
             raise ValueError('rta_tag must be a non-empty string')
         if not isinstance(table, str) or not table:
@@ -52,7 +49,7 @@ class OpNotes:
         self.cursor = self.connection.cursor()
         self._init_table()
         self.busclient = BusClient(bus_ip, bus_port, module='OpNotes')
-        self.rta = Tag(rta_tag, dict)
+        self.rta = TagDict(rta_tag)
         self.rta.value = {'__rta_id__': 0}
         self.busclient.add_callback_rta(rta_tag, self.rta_cb)
 

@@ -1,7 +1,7 @@
 """Map between modbus table and Tag."""
 import logging
 from time import time
-from pymscada.tag import Tag
+from pymscada.bus_client_tag import TagInt, TagFloat, TagDict, new_tag
 
 
 # data types for PLCs
@@ -44,7 +44,7 @@ class LogixMap:
     def __init__(self, tagname: str, tagdict: dict):
         """Initialise modbus map and Tag."""
         dtype, dmin, dmax = DTYPES[tagdict['type']][0:3]
-        self.tag = Tag(tagname, dtype)
+        self.tag = new_tag(tagname, dtype)
         self.map_bus = id(self)
         if dmin is not None:
             self.tag.value_min = dmin
@@ -87,7 +87,7 @@ class LogixMap:
         if self.tag.value != value:
             self.tag.value = value, time_us, self.map_bus
 
-    def tag_value_changed(self, tag: Tag):
+    def tag_value_changed(self, tag: TagInt | TagFloat):
         """Pass update from tag value to IO driver."""
         if self.write_elm is None and self.write_bit is None:
             addr = self.write_var

@@ -4,7 +4,6 @@ import tempfile
 import yaml
 from pymscada.milp.model_hyd import HydraulicModel, TimeSeries, interp, Constraint
 from pymscada.milp.misc import bid_time
-# from pathlib import PosixPath
 
 
 OFF = 0

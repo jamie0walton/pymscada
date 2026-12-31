@@ -1,15 +1,9 @@
 """Modbus server tests."""
-from struct import pack, unpack_from
-
 import pytest
 import pytest_asyncio
-
-from pymscada.iodrivers.modbus_server import (
-    ModbusServer,
-    ModbusServerConnection,
-    Tags,
-)
-from tests.test_bus_server import bus_server, client_tags
+from struct import pack, unpack_from
+from pymscada.iodrivers.modbus_server import ModbusServer, \
+    ModbusServerConnection, Tags
 
 
 @pytest_asyncio.fixture

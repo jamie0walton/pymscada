@@ -1,41 +1,13 @@
 """Test the bus server."""
 import pytest
-import pytest_asyncio
 from time import process_time_ns
 import asyncio
-import json
-import subprocess
-import sys
 import gc
 import weakref
-from struct import pack, unpack, unpack_from
-import coverage
-from pymscada.protocol_constants import COMMAND, TYPE, MAX_LEN
-from pymscada.tag import Tag
+from struct import pack, unpack_from
+from pymscada.protocol_constants import COMMAND, MAX_LEN
+from pymscada.bus_client_tag import TagInt, TagStr, TagDict
 from pymscada.bus_client import BusClient
-from tests.test_bus_server_fixture import Bus, decode
-
-
-class FullBus(Bus):
-    """Raw connection with message time and split messages."""
-
-    async def read_full(self, timeout=5):
-        """Receive one complete message."""
-        data = b''
-        async with asyncio.timeout(timeout):
-            while True:
-                head = await self.reader.readexactly(14)
-                _, command, tag_id, size, time_us = unpack('!BBHHQ', head)
-                data += await self.reader.readexactly(size)
-                if size < MAX_LEN:
-                    return command, tag_id, time_us, data
-
-    async def get(self, name):
-        """Return the server ID, time and value of a tag."""
-        tag_id = await self.get_id(name)
-        self.write(COMMAND.GET, tag_id, b'')
-        _, _, time_us, value = await self.read_full()
-        return tag_id, time_us, value
 
 
 async def assert_server(bus, *tags):
@@ -52,69 +24,13 @@ async def assert_no_push(writer, reader, name):
     assert (await reader.read_full())[0] == COMMAND.ID
 
 
-@pytest.fixture(autouse=True)
-def client_tags():
-    """Give each test an empty client tag registry."""
-    cache = Tag.get_all_tags()
-    saved = dict(cache)
-    cache.clear()
-    yield
-    cache.clear()
-    cache.update(saved)
-
-
-@pytest.fixture
-def bus_server():
-    """Run a live server on an unused port."""
-    args = [sys.executable, 'tests/bus_server_fixture.py', '0']
-    if coverage.Coverage.current():
-        args.append('--coverage')
-    with subprocess.Popen(args, stdout=subprocess.PIPE) as proc:
-        yield int(proc.stdout.readline())
-        proc.terminate()
-
-
-@pytest_asyncio.fixture
-async def connect(bus_server):
-    """Open raw protocol connections to the server."""
-    writers = []
-
-    async def open_bus():
-        """Return a new connection."""
-        reader, writer = await asyncio.open_connection('127.0.0.1',
-                                                       bus_server)
-        writers.append(writer)
-        return FullBus(reader, writer)
-
-    yield open_bus
-    for writer in writers:
-        writer.close()
-        await writer.wait_closed()
-
-
-@pytest_asyncio.fixture
-async def bus_echo(bus_server, connect):
-    """Run an echo client, yield a function to send it requests."""
-    with subprocess.Popen([sys.executable, 'tests/bus_echo.py',
-                           str(bus_server)]) as proc:
-        try:
-            bus = await connect()
-            tag_id = await bus.get_id(b'__bus_echo__')
-            bus.write(COMMAND.SUB, tag_id, b'')
-            value = b''
-            while not value:
-                value = (await bus.read_full())[3]
-            assert decode(value) == {'ready': True}
-
-            async def request(data):
-                """Send an RTA and wait until it is done."""
-                rta = bytes([TYPE.JSON]) + json.dumps(data).encode()
-                bus.write(COMMAND.RTA, tag_id, rta)
-                assert decode((await bus.read_full())[3]) == {'done': data}
-
-            yield request
-        finally:
-            proc.terminate()
+async def set_max_len(bus):
+    """SET a value of exactly MAX_LEN bytes, return the tag ID and value."""
+    tag_id = await bus.get_id(b'max_len')
+    data = b'x' * MAX_LEN
+    bus.write(COMMAND.SET, tag_id, data)
+    bus.write(COMMAND.SET, tag_id, b'')
+    return tag_id, data
 
 
 @pytest.mark.asyncio
@@ -143,15 +59,6 @@ async def test_tag_subscription(connect):
     await reader.get_id(b'tag_0')
     writer.write(COMMAND.SET, tag_id, b'newer', 2000)
     await assert_no_push(writer, reader, b'tag_0')
-
-
-async def set_max_len(bus):
-    """SET a value of exactly MAX_LEN bytes, return the tag ID and value."""
-    tag_id = await bus.get_id(b'max_len')
-    data = b'x' * MAX_LEN
-    bus.write(COMMAND.SET, tag_id, data)
-    bus.write(COMMAND.SET, tag_id, b'')
-    return tag_id, data
 
 
 @pytest.mark.asyncio
@@ -260,12 +167,12 @@ async def test_client_init(bus_server, bus_echo, connect):
     """Check a busclient cleans up on deletion."""
     queue = asyncio.Queue()
     await bus_echo({'set': ['myinit', 'str', 'init']})
+    # client must be before tag
+    client = BusClient(port=bus_server)
     # standard bus client tag setup
-    mytag = Tag('myinit', str)
+    mytag = TagStr('myinit')
     # callback to see when the tag updates
     mytag.add_callback(queue.put_nowait)  # earliest sign mytag has a value
-    # create the client, that's all that's needed.
-    client = BusClient(port=bus_server)
     await client.start()
     # make sure the busclient cleans up afterwards
     weakref.finalize(client, queue.put_nowait, 'finalized')
@@ -295,8 +202,8 @@ async def test_client_speed(capsys, bus_server, bus_echo, connect):
     await bus_echo({'map': ['pipeout', 'pipein', 'int']})
     client = BusClient(port=bus_server, module='test_client_speed')
     await client.start()
-    tagpi = Tag('pipein', int)
-    tagpo = Tag('pipeout', int)
+    tagpi = TagInt('pipein')
+    tagpo = TagInt('pipeout')
     tagpi.add_callback(queue.put_nowait)
     await asyncio.sleep(0.1)
     assert tagpi.id is not None, 'Bus should have assigned ID'
@@ -323,10 +230,10 @@ async def test_client_big(capsys, bus_server, bus_echo, connect):
     queue = asyncio.Queue()
     TEST_LENGTH = 100000  # 1MB is 0s, 10MB is 0.2s, 100MB is 22s
     await bus_echo({'map': ['spipeout', 'spipein', 'str']})
-    tagspi = Tag('spipein', str)
-    tagspo = Tag('spipeout', str)
-    tagspi.add_callback(queue.put_nowait)
     client = BusClient(port=bus_server, module='test_client_big')
+    tagspi = TagStr('spipein')
+    tagspo = TagStr('spipeout')
+    tagspi.add_callback(queue.put_nowait)
     await client.start()
     value = '0123456789' * TEST_LENGTH
     t0 = process_time_ns()
@@ -352,10 +259,10 @@ async def test_client_echo(capsys, bus_server, bus_echo, connect):
     bus = await connect()
     client = BusClient(port=bus_server, module='test_client_echo')
     await client.start()
-    tag_send_str = Tag('one', str)
-    tag_send_int = Tag('three', int)
-    tag_recv_str = Tag('two', str)
-    tag_recv_int = Tag('four', int)
+    tag_send_str = TagStr('one')
+    tag_send_int = TagInt('three')
+    tag_recv_str = TagStr('two')
+    tag_recv_int = TagInt('four')
     tag_recv_int.add_callback(queue.put_nowait)
     for i in range(100):
         tag_send_str.value = f'count {i}'
@@ -376,7 +283,7 @@ async def test_client_rta(bus_server, bus_echo, connect):
     queue = asyncio.Queue()
     client = BusClient(port=bus_server, module='test_client_rta')
     await client.start()
-    be = Tag('__bus_echo__', dict)
+    be = TagDict('__bus_echo__')
     be.add_callback(queue.put_nowait)
     r = await asyncio.wait_for(queue.get(), 5)
     assert r.value == {'ready': True}

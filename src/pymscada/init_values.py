@@ -3,7 +3,7 @@ import asyncio
 import logging
 import time
 from pymscada.bus_client import BusClient
-from pymscada.bus_client_tag import TagTyped, TYPES, CLASSES
+from pymscada.bus_client_tag import TagTyped, TYPES, new_tag
 
 
 def standardise_tag_info(tagname: str, tag: dict):
@@ -25,19 +25,18 @@ class Tags:
     def __init__(self, tag_info: dict[str, dict]):
         self.tags: dict[str, TagTyped] = {}
         self.init: dict[str, object] = {}
-        for tagname, tag in tag_info.items():
-            if 'init' not in tag:
+        for tagname, info in tag_info.items():
+            if 'init' not in info:
                 continue
-            standardise_tag_info(tagname, tag)
-            tag_cls = CLASSES[tag['type']]
-            value_type = TYPES[tag['type']]
-            init_type = type(tag['init'])
+            standardise_tag_info(tagname, info)
+            value_type = TYPES[info['type']]
+            init_type = type(info['init'])
             if init_type is not value_type:
                 logging.warning(f'{tagname} init value type is '
                                 f'{init_type} not {value_type}')
             else:
-                self.tags[tagname] = tag_cls(tagname)
-                self.init[tagname] = tag['init']
+                self.tags[tagname] = new_tag(tagname, info['type'])
+                self.init[tagname] = info['init']
 
 
 class InitValuesLogic:
@@ -61,8 +60,7 @@ class InitValuesLogic:
 class InitValuesBus:
     """Bus connection entry point for init values handling."""
 
-    def __init__(self, bus_ip: str | None, bus_port: int,
-                 tag_info: dict[str, dict]):
+    def __init__(self, bus_ip: str, bus_port: int, tag_info: dict[str, dict]):
         self.busclient = BusClient(bus_ip, bus_port, module='InitValues')
         self.tags = InitValuesLogic(Tags(tag_info))
 

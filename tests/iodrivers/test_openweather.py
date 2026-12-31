@@ -2,7 +2,6 @@ import asyncio
 import os
 import pytest
 from pymscada.iodrivers.openweather import OpenWeatherClient
-from tests.test_bus_server import bus_server, client_tags
 
 
 @pytest.mark.asyncio

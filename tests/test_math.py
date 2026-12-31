@@ -3,7 +3,6 @@ import pytest
 import pytest_asyncio
 from pymscada.bus_client_tag import TagFloat
 from pymscada.math import Math
-from tests.test_bus_server import bus_server, client_tags
 
 BUS_ID = 999
 

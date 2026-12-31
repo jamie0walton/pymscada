@@ -7,9 +7,9 @@ import socket
 from typing import Callable
 
 from pymscada.bus_client import BusClient
+from pymscada.bus_client_tag import TagStr, TagDict
 from pymscada.misc import find_nodes
 from pymscada.periodic import Periodic
-from pymscada.tag import Tag
 
 
 class RUT240:
@@ -40,7 +40,7 @@ class RUT240:
         self.recv_cb = recv_cb
         self.tags = {}
         for info, tagname in info.items():
-            self.tags[info] = Tag(tagname, str)
+            self.tags[info] = TagStr(tagname)
         self.token = None
         self.modem = None
         self.carrier = None
@@ -146,7 +146,7 @@ class RUT241:
         self.recv_cb = recv_cb
         self.tags = {}
         for info, tagname in info.items():
-            self.tags[info] = Tag(tagname, str)
+            self.tags[info] = TagStr(tagname)
         self.token = None
         self.modem = None
         self.carrier = None
@@ -238,8 +238,8 @@ class SMS:
 
     def __init__(
         self,
-        bus_ip: str | None = '127.0.0.1',
-        bus_port: int | None = 1324,
+        bus_ip: str = '127.0.0.1',
+        bus_port: int = 1324,
         sms_send_tag: str = '__sms_send__',
         sms_recv_tag: str = '__sms_recv__',
         modem: str = 'rut241',
@@ -254,17 +254,14 @@ class SMS:
         For testing bus_ip can be None to skip connection.
         ip must be valid and reachable, check.
         """
-        if bus_ip is None:
-            logging.warning('Callout has bus_ip=None, only use for testing')
-        else:
-            try:
-                socket.gethostbyname(bus_ip)
-            except socket.gaierror as e:
-                raise ValueError(f'Cannot resolve IP/hostname: {e}')
-            if not isinstance(bus_port, int):
-                raise TypeError('bus_port must be an integer')
-            if not 1024 <= bus_port <= 65535:
-                raise ValueError('bus_port must be between 1024 and 65535')
+        try:
+            socket.gethostbyname(bus_ip)
+        except socket.gaierror as e:
+            raise ValueError(f'Cannot resolve IP/hostname: {e}')
+        if not isinstance(bus_port, int):
+            raise TypeError('bus_port must be an integer')
+        if not 1024 <= bus_port <= 65535:
+            raise ValueError('bus_port must be between 1024 and 65535')
         if not isinstance(sms_send_tag, str) or not sms_send_tag:
             raise ValueError('sms_send_tag must be a non-empty string')
         if not isinstance(sms_recv_tag, str) or not sms_recv_tag:
@@ -292,18 +289,18 @@ class SMS:
 
         logging.warning(f'SMS {bus_ip} {bus_port} {sms_send_tag} '
                         f'{sms_recv_tag}')
-        self.sms_send = Tag(sms_send_tag, dict)
+        self.sms_send = TagDict(sms_send_tag)
         self.sms_send.add_callback(self.sms_send_cb)
-        self.sms_recv = Tag(sms_recv_tag, dict)
+        self.sms_recv = TagDict(sms_recv_tag)
         self.tags = {}
         for info, tagname in info.items():
-            self.tags[info] = Tag(tagname, str)
+            self.tags[info] = TagStr(tagname)
         self.busclient = None
         if bus_ip is not None:
             self.busclient = BusClient(bus_ip, bus_port, module='SMS')
         self.periodic = Periodic(self.periodic_cb, 60.0)
 
-    def sms_send_cb(self, tag: Tag):
+    def sms_send_cb(self, tag: TagDict):
         """Handle SMS messages from the modem."""
         if tag.value is None:
             return

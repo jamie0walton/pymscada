@@ -4,7 +4,6 @@ import time
 import pytest
 from pymscada.bus_client_tag import TagDict
 from pymscada.callout import ALM, Callout, CalloutAlarm, CalloutCallee
-from tests.test_bus_server import bus_server, client_tags
 
 CALLEES = [
     {'name': 'The Dude', 'sms': '+100'},

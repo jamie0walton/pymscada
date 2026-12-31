@@ -1,11 +1,9 @@
 """Test OpNotes."""
-# import asyncio
 from pathlib import Path
 import pytest
 import pytest_asyncio
 from pymscada.opnotes import OpNotes
-from pymscada.tag import Tag
-from tests.test_bus_server import bus_server, client_tags
+from pymscada.bus_client_tag import TagDict
 
 
 @pytest_asyncio.fixture
@@ -22,13 +20,13 @@ async def opnotes_db(bus_server):
 @pytest.fixture
 def opnotes_tag():
     """Create the RTA tag."""
-    return Tag('__opnotes__', dict)
+    return TagDict('__opnotes__')
 
 
 @pytest.fixture
 def reply_tag():
     """Create the reply tag."""
-    return Tag('__wwwserver__', dict)
+    return TagDict('__wwwserver__')
 
 
 def test_db_and_tag(opnotes_db, opnotes_tag):
@@ -62,7 +60,7 @@ def test_history_queries(opnotes_db, opnotes_tag, reply_tag):
     """Bigger queries."""
     BUS_ID = 999
     db = opnotes_db
-    o_tag: Tag = opnotes_tag
+    o_tag: TagDict = opnotes_tag
     o_values = []
 
     def o_cb(tag):

@@ -1,6 +1,6 @@
 """Map between snmp MIB and Tag."""
 from time import time
-from pymscada.tag import Tag
+from pymscada.bus_client_tag import TagFloat
 
 
 class PingMap:
@@ -9,7 +9,7 @@ class PingMap:
     def __init__(self, tagname: str, addr: str):
         """Initialise MIB map and Tag."""
         self.last_value = None
-        self.tag = Tag(tagname, float)
+        self.tag = TagFloat(tagname)
         self.addr = addr
         self.map_bus = id(self)
 
@@ -19,7 +19,7 @@ class PingMap:
             self.last_value = value
             return
         if self.last_value != value:
-            self.tag.value = value, time_us, self.map_bus
+            self.tag.set_value(value, time_us, self.map_bus)
 
 
 class PingMaps:

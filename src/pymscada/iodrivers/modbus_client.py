@@ -7,7 +7,6 @@ from struct import pack, unpack, pack_into, unpack_from
 from time import time
 from pymscada.bus_client import BusClient
 from pymscada.bus_client_tag import TagInt, TagFloat
-from pymscada.tag import Tag
 from pymscada.periodic import Periodic
 
 

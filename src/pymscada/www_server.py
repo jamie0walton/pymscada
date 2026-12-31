@@ -7,6 +7,7 @@ from struct import pack, unpack_from
 import socket
 import time
 from pymscada.bus_client import BusClient
+from pymscada.bus_client_tag import TagDict, new_tag
 import pymscada.protocol_constants as pc
 from pymscada.tag import Tag, TYPES
 from pymscada_html import get_html_file
@@ -253,19 +254,10 @@ class WSHandler():
 class WwwServer:
     """Connect to bus on bus_ip:bus_port, serve on ip:port for webserver."""
 
-    def __init__(
-        self,
-        bus_ip: str = '127.0.0.1',
-        bus_port: int = 1324,
-        ip: str = '127.0.0.1',
-        port: int = 8324,
-        get_path: str | None = None,
-        tag_info: dict = {},
-        pages: dict = {},
-        config: dict = {},
-        serve_path: str | None = None,
-        www_tag: str = '__wwwserver__'
-    ) -> None:
+    def __init__(self, bus_ip: str = '127.0.0.1', bus_port: int = 1324,
+        ip: str = '127.0.0.1', port: int = 8324, get_path: str | None = None,
+        tag_info: dict = {}, pages: dict = {}, config: dict = {},
+        serve_path: str | None = None, www_tag: str = '__wwwserver__'):
         """
         Connect to bus on bus_ip:bus_port, serve on ip:port for webserver.
 

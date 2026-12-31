@@ -606,11 +606,16 @@ class TagSetNone(TagTyped):
             self.set_value(None, time_us, bus)
 
 
-CLASSES = {
-    'int': TagInt,
-    'float': TagFloat,
-    'str': TagStr,
-    'dict': TagDict,
-    'list': TagList,
-    'bytes': TagBytes,
-}
+def new_tag(tagname: str, tagtype: str):
+    """Helper function to create the appropriate typed tag."""
+    if tagtype == 'int':
+        return TagInt(tagname)
+    elif tagtype == 'float':
+        return TagFloat(tagname)
+    elif tagtype == 'str':
+        return TagStr(tagname)
+    elif tagtype == 'list':
+        return TagList(tagname)
+    elif tagtype == 'dict':
+        return TagDict(tagname)
+    raise ValueError(f'{tagname} has invalid type')

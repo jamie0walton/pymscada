@@ -4,8 +4,7 @@ import pytest_asyncio
 import os
 import time
 from pymscada.iodrivers.piapi_client import PIWebAPIClient
-from pymscada.bus_client_tag import TagTyped, TagFloat
-from tests.test_bus_server import bus_server, client_tags
+from pymscada.bus_client_tag import TagFloat
 
 BUS_ID = 999
 

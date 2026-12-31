@@ -6,15 +6,15 @@ import logging
 import socket
 from time import time
 from pymscada.bus_client import BusClient
+from pymscada.bus_client_tag import TagFloat
 from pymscada.periodic import Periodic
-from pymscada.tag import Tag
 
 class WitsAPIClient:
     """Get pricing data from WITS GXP APIs."""
 
     def __init__(
         self,
-        bus_ip: str | None = '127.0.0.1',
+        bus_ip: str = '127.0.0.1',
         bus_port: int = 1324,
         proxy: str | None = None,
         api: dict = {}
@@ -31,11 +31,10 @@ class WitsAPIClient:
         - back: number of periods to look back
         - forward: number of periods to look forward
         """
-        if bus_ip is not None:
-            try:
-                socket.gethostbyname(bus_ip)
-            except socket.gaierror:
-                raise ValueError(f"Invalid bus_ip: {bus_ip}")
+        try:
+            socket.gethostbyname(bus_ip)
+        except socket.gaierror:
+            raise ValueError(f"Invalid bus_ip: {bus_ip}")
         if not isinstance(proxy, str) and proxy is not None:
             raise ValueError("proxy must be a string or None")
         if not isinstance(api, dict):
@@ -52,9 +51,9 @@ class WitsAPIClient:
         self.base_url = api['url']
         self.gxp_list = api.get('gxp_list', [])
         for gxp in self.gxp_list:
-            self.tags[gxp] = Tag(gxp, float)
-            self.tags[f"{gxp}_Realtime"] = Tag(f"{gxp}_Realtime", float)
-            self.tags[f"{gxp}_Forecast"] = Tag(f"{gxp}_Forecast", float)
+            self.tags[gxp] = TagFloat(gxp)
+            self.tags[f"{gxp}_Realtime"] = TagFloat(f"{gxp}_Realtime")
+            self.tags[f"{gxp}_Forecast"] = TagFloat(f"{gxp}_Forecast")
         self.back = api.get('back', 2)
         self.forward = api.get('forward', 72)
         

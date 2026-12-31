@@ -5,8 +5,8 @@ import logging
 import socket
 from time import time
 from pymscada.bus_client import BusClient
+from pymscada.bus_client_tag import TagFloat
 from pymscada.periodic import Periodic
-from pymscada.tag import Tag
 
 class OpenWeatherClient:
     """Get weather data from OpenWeather Current and Forecast APIs."""
@@ -45,7 +45,7 @@ class OpenWeatherClient:
             self.busclient = BusClient(bus_ip, bus_port, module='OpenWeather')
         self.proxy = proxy
         self.map_bus = id(self)
-        self.tags = {tagname: Tag(tagname, float) for tagname in tags}
+        self.tags = {tagname: TagFloat(tagname) for tagname in tags}
         self.api_key = api['api_key']
         self.units = api.get('units', 'standard')
         self.locations = api.get('locations', {})
@@ -82,7 +82,7 @@ class OpenWeatherClient:
                     logging.warning(f'Unknown parameter {parameter} for {tagname}')
                     continue
                 time_us = int(data['dt'] * 1_000_000)
-                self.tags[tagname].value = value, time_us, self.map_bus
+                self.tags[tagname].set_value(value, time_us, self.map_bus)
                 logging.debug(f'Updated {tagname} = {value} at timestamp {data["dt"]}')
             except Exception as e:
                 logging.error(

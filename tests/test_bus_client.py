@@ -10,7 +10,6 @@ import json
 from pymscada.bus_client import BusClient
 from pymscada.bus_client_tag import TagInt, TagDict
 import pymscada.protocol_constants as pc
-from tests.test_bus_server import bus_server, client_tags, connect
 
 
 async def watch(bus, name):

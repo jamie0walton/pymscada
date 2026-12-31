@@ -1,11 +1,9 @@
 """Test Observer class."""
 import pytest
 import pytest_asyncio
-import time
 import yaml
-from pymscada.bus_client_tag import TagFloat, TagInt
+from pymscada.bus_client_tag import TagFloat
 from pymscada.observer import Observer, Valve
-from tests.test_bus_server import bus_server, client_tags
 
 BUS_ID = 999
 CONFIG_YAML = """

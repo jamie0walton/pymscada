@@ -5,7 +5,6 @@ import pytest
 import pytest_asyncio
 from pymscada.bus_client import BusClient
 from pymscada.init_values import InitValuesBus, InitValuesLogic, Tags
-from tests.test_bus_server import bus_server, client_tags
 
 
 @pytest_asyncio.fixture

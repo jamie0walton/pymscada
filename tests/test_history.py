@@ -1,15 +1,13 @@
 """Check the history tags."""
-# import asyncio
 import math
 import os
 from pathlib import Path
 import pytest
 from struct import pack, unpack_from
 import time
-from pymscada.history import (
-    get_tag_hist_files, TagHistory, History, ITEM_SIZE, ITEM_COUNT,
-    CHUNK_SIZE, FILE_CHUNKS, standardise_tag_info, Request
-)
+from pymscada.history import get_tag_hist_files, TagHistory, History, \
+    ITEM_SIZE, ITEM_COUNT, CHUNK_SIZE, FILE_CHUNKS, standardise_tag_info, \
+    Request
 from pymscada.bus_client_tag import TagInt, TagBytes
 
 

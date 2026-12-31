@@ -2,8 +2,8 @@
 import logging
 from pathlib import Path
 from pymscada.bus_client import BusClient
+from pymscada.bus_client_tag import TagDict
 from pymscada.periodic import Periodic
-from pymscada.tag import Tag
 
 
 class Files():
@@ -30,7 +30,7 @@ class Files():
             file['_path'] = self.path.joinpath(file['path'])
             file['st_mtime_ns'] = 0
         self.busclient = BusClient(bus_ip, bus_port, module='Files')
-        self.rta = Tag(rta_tag, dict)
+        self.rta = TagDict(rta_tag)
         self.rta.value = {}
         self.busclient.add_callback_rta(rta_tag, self.rta_cb)
         self.busclient.add_tag(self.rta)

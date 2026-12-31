@@ -6,7 +6,6 @@ import pytest_asyncio
 from pymscada.iodrivers.modbus_client import ModbusClient
 import pymscada.protocol_constants as pc
 from tests.test_bus_client import watch
-from tests.test_bus_server import bus_server, client_tags, connect
 
 
 @pytest_asyncio.fixture

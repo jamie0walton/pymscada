@@ -12,7 +12,6 @@ from pymscada.bus_client import BusClient
 from pymscada.bus_client_tag import TagTyped, TagInt, TagFloat, TagStr, \
                                     TagBytes, TagList, TagDict
 import pymscada.protocol_constants as pc
-from tests.test_bus_server import bus_server, client_tags
 
 
 @pytest_asyncio.fixture
@@ -35,7 +34,7 @@ def test_missing_bus():
 
 
 @pytest.mark.asyncio
-async def test_callback_errors(bus_client):
+async def test_callback_errors(bus_connect):
     """Check that recursion raises an error and callback exceptions are raised."""
     tag_int = TagInt('tag_recursive')
     tag_int.value = 10

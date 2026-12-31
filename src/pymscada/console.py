@@ -6,7 +6,7 @@ import sys
 import termios
 import tty
 from pymscada.bus_client import BusClient
-from pymscada.tag import Tag
+from pymscada.bus_client_tag import TagTyped, new_tag
 from pymscada.www_server import standardise_tag_info
 
 
@@ -235,15 +235,15 @@ class ConsoleTags:
     """Tag map from ``tag_info``, built after the bus client has started."""
 
     def __init__(self, tag_info: dict) -> None:
-        self._by_name: dict[str, Tag] = {}
-        for tagname, meta in tag_info.items():
-            standardise_tag_info(tagname, meta)
-            self._by_name[tagname] = Tag(tagname, meta['type'])
+        self._by_name: dict[str, TagTyped] = {}
+        for tagname, info in tag_info.items():
+            standardise_tag_info(tagname, info)
+            self._by_name[tagname] = new_tag(tagname, info['type'])
 
     def keys(self):
         return self._by_name.keys()
 
-    def __getitem__(self, name: str) -> Tag:
+    def __getitem__(self, name: str) -> TagTyped:
         return self._by_name[name]
 
     def __contains__(self, name: str) -> bool:
@@ -272,7 +272,7 @@ class ConsoleManager:
         logger.handlers.clear()
         logger.addHandler(handler)
 
-    def write_tag(self, tag: Tag):
+    def write_tag(self, tag: TagTyped):
         """Append or insert tag value through writer."""
         ln = f'{tag.name} {tag.value}'.encode()
         self.writer.write(ln)
