@@ -109,7 +109,7 @@ async def bus_client_present(bus_server):
     """For tests that only require BusClient is present."""
     bus = BusClient(port=bus_server)
     await bus.start()
-    yield
+    yield bus_server
     await bus.shutdown()
 
 
