@@ -4,6 +4,7 @@ import coverage
 import json
 import pytest
 import pytest_asyncio
+import socket
 import subprocess
 import sys
 from struct import pack, unpack
@@ -91,6 +92,14 @@ def clear_client_tags():
     """Give every test an empty client tag registry."""
     TagTyped._clear_for_pytest()
     yield
+
+
+@pytest.fixture
+def free_port():
+    """Return an unused local port."""
+    with socket.socket() as sock:
+        sock.bind(('127.0.0.1', 0))
+        return sock.getsockname()[1]
 
 
 @pytest.fixture

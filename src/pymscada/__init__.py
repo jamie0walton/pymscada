@@ -4,7 +4,6 @@ from pymscada.bus_client import BusClient, BusTask
 from pymscada.bus_client_tag import TagTyped, TagFloat, TagInt, TagDict, TagStr, TagList
 from pymscada.config import Config
 from pymscada.callout import Callout, ALM
-from pymscada.iodrivers.logix_client import LogixClient
 from pymscada.iodrivers.modbus_client import ModbusClient
 from pymscada.iodrivers.modbus_server import ModbusServer
 from pymscada.iodrivers.piapi_client import PIWebAPIClient
@@ -21,7 +20,6 @@ __all__ = [
     'TagTyped', 'TagFloat', 'TagInt', 'TagStr', 'TagDict', 'TagList',
     'Config',
     'Callout', 'ALM',
-    'LogixClient',
     'ModbusClient',
     'ModbusServer',
     'PIWebAPIClient',

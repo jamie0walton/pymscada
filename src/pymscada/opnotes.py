@@ -23,10 +23,6 @@ class OpNotes:
 
         Open an Operator notes table, creating if necessary. Provide additions,
         updates, deletions and history requests via the rta_tag.
-
-        Event loop must be running.
-
-        For testing only: bus_ip can be None to skip connection.
         """
         if db is None:
             raise SystemExit('OpNotes db must be defined')

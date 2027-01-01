@@ -261,7 +261,7 @@ class Tag(metaclass=UniqueTag):
             logging.critical(f"{self.name} attempt to set id in a callback")
             return
         self.__id = id
-        for self.in_pub_id in self.pub_id:
+        for self.in_pub_id in list(self.pub_id):
             self.in_pub_id(self)
         self.in_pub_id = None
 

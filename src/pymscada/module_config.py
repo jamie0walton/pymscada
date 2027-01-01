@@ -169,12 +169,6 @@ def create_module_registry():
             tags=False
         ),
         ModuleDefinition(
-            name='logixclient',
-            help='poll/write to logix devices',
-            module_class='pymscada.iodrivers.logix_client:LogixClient',
-            tags=False
-        ),
-        ModuleDefinition(
             name='modbusclient',
             help='poll/write modbus devices',
             module_class='pymscada.iodrivers.modbus_client:ModbusClient',

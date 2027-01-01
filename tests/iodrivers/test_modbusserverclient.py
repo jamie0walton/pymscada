@@ -1,11 +1,9 @@
 """Modbus client writes to Modbus server, both connected to a real bus."""
 import asyncio
-import socket
 import time
 import pytest
 import pytest_asyncio
 from pymscada.bus_client_tag import TagFloat, TagInt
-from pymscada.bus_server import BusServer
 from pymscada.iodrivers.modbus_client import ModbusClient
 from pymscada.iodrivers.modbus_server import ModbusServer
 
@@ -16,29 +14,14 @@ def now_us():
     return int(time.time() * 1e6)
 
 
-def free_port():
-    with socket.socket() as sock:
-        sock.bind(('127.0.0.1', 0))
-        return sock.getsockname()[1]
-
-
 @pytest_asyncio.fixture
-async def bus_port():
-    port = free_port()
-    server = await BusServer(port=port).start()
-    yield port
-    server.close()
-    await server.wait_closed()
-
-
-@pytest_asyncio.fixture
-async def modbus_server(bus_port):
+async def modbus_server(bus_server, free_port):
     server = ModbusServer(
-        bus_port=bus_port,
+        bus_port=bus_server,
         rtus=[{
             'name': 'RTU',
             'ip': '127.0.0.1',
-            'port': free_port(),
+            'port': free_port,
             'data': [{'unit': 1, 'file': '4x', 'start': 1, 'end': 28}],
         }],
         tags={
@@ -64,9 +47,9 @@ async def modbus_server(bus_port):
 
 
 @pytest_asyncio.fixture
-async def modbus_client(bus_port, modbus_server):
+async def modbus_client(bus_server, modbus_server):
     client = ModbusClient(
-        bus_port=bus_port,
+        bus_port=bus_server,
         rtus=[{
             'name': 'RTU',
             'ip': '127.0.0.1',

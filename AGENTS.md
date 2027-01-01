@@ -44,12 +44,13 @@ Never claim something is working, test and observe actual results
 Use the bash alias command `activate` to set the `python` venv, `source` is NOT REQUIRED
 use `activate && pytest tests/[file]`, `source` is NOT REQUIRED
 add `--cov=pymscada.[module] --cov-report=term-missing -q` for coverage
-`pytest tests --cov=pymscada --cov-report=term-missing -q > report.coverage`
+`pytest tests --cov=pymscada --cov-report=term-missing -q > report.coverage 2> report.warnings`
 
 ## Documentation File Rules (markdown, txt)
 
 Be concise
 Be correct
+Be clear
 Add empty lines around headings, paragraphs, lists and code sections, nowhere else.
 
 ## Final Gate Before Editing

@@ -309,10 +309,13 @@ class WwwServer:
     async def web_handler(self, request: web.Request):
         """Point an empty request to the index."""
         logging.info(f"read {request.match_info['file']}")
+        name = request.match_info['file']
+        if Path(name).name != name:
+            return web.HTTPForbidden(reason='outside path not permitted')
         if self.get_path is None:
-            file = get_html_file(request.match_info['file'])
+            file = get_html_file(name)
         else:
-            file = Path(self.get_path, request.match_info['file'])
+            file = Path(self.get_path, name)
         return web.FileResponse(file)
 
     async def path_handler(self, request: web.Request):
@@ -320,7 +323,11 @@ class WwwServer:
         logging.info(f"path {request.match_info['path']}")
         if self.serve_path is None:
             return web.HTTPForbidden(reason='path not configured')
-        path = self.serve_path.joinpath(request.match_info['path'])
+        # resolve needed to avoid path ../../private.file
+        root = self.serve_path.resolve()
+        path = root.joinpath(request.match_info['path']).resolve()
+        if not path.is_relative_to(root):
+            return web.HTTPForbidden(reason='outside path not permitted')
         if path.is_dir():
             return web.HTTPForbidden(reason='folder not permitted')
         if not path.exists():

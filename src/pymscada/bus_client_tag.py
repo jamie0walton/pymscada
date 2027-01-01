@@ -156,7 +156,7 @@ class TagTyped(metaclass=UniqueTagTyped):
         if self.in_pub_id is not None:
             raise SystemError(f"{self.name} attempt to set id in a callback")
         self._id = id
-        for self.in_pub_id in self.pub_id:
+        for self.in_pub_id in list(self.pub_id):
             self.in_pub_id(self)
         self.in_pub_id = None
 

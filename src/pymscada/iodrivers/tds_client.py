@@ -245,18 +245,14 @@ class TDSClient:
         Connect to bus on bus_ip:bus_port.
 
         Makes connections to Modbus PLCs to read and write data.
-        Event loop must be running.
         """
         self.config = kwargs
-        self.busclient = None
-        if bus_ip is not None:
-            self.busclient = BusClient(bus_ip, bus_port,
-                                       module='TDS Client')
+        self.busclient = BusClient(bus_ip, bus_port,
+                                   module='TDS Client')
 
     async def start(self):
         """Provide a TDS client."""
-        if self.busclient is not None:
-            await self.busclient.start()
+        await self.busclient.start()
         self.connection = TDSConnector(**self.config)
         await asyncio.sleep(1.0)
         await self.connection.start()

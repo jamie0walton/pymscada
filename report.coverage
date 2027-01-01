@@ -4,9 +4,8 @@ rootdir: /home/mscada/pymscada
 configfile: pyproject.toml
 plugins: asyncio-1.2.0, cov-7.1.0
 asyncio: mode=Mode.STRICT, debug=False, asyncio_default_fixture_loop_scope=None, asyncio_default_test_loop_scope=function
-collected 239 items
+collected 266 items
 
-tests/iodrivers/test_logix.py s
 tests/iodrivers/test_modbusclient.py ...
 tests/iodrivers/test_modbusserver.py .....
 tests/iodrivers/test_modbusserverclient.py .
@@ -22,11 +21,11 @@ tests/milp/test_model_hyd.py .......................................
 tests/test_alarms.py ......
 tests/test_bus_client.py ...
 tests/test_bus_client_tag.py ................
-tests/test_bus_fake.py .
+tests/test_bus_fake.py .....
 tests/test_bus_server.py ......
-1000 writes, round trip 0.151419152ms/write
+1000 writes, round trip 0.140205792ms/write
 .
-1000000 write, time 2.0772939999999998ms/byte
+1000000 write, time 2.7360729999999998ms/byte
 ...
 tests/test_callout.py ....
 tests/test_config.py ..
@@ -43,11 +42,23 @@ tests/test_opnotes.py ..
 tests/test_periodic.py ..
 tests/test_sms.py sss
 tests/test_tag.py .............
+tests/test_wwwserver.py ........................
 
 =============================== warnings summary ===============================
 .venv/lib/python3.13/site-packages/pymscada_html/config.py:3
   /home/mscada/pymscada/.venv/lib/python3.13/site-packages/pymscada_html/config.py:3: DeprecationWarning: 'importlib.abc.Traversable' is deprecated and slated for removal in Python 3.14
     from importlib.abc import Traversable
+
+tests/test_wwwserver.py::test_serve_path_files
+tests/test_wwwserver.py::test_serve_path_files
+tests/test_wwwserver.py::test_no_serve_path_is_forbidden
+tests/test_wwwserver.py::test_serve_path_refuses_outside[/{secret}]
+tests/test_wwwserver.py::test_serve_path_refuses_outside[/sub/..%2F..%2Fsecret.txt]
+tests/test_wwwserver.py::test_get_path_refuses_outside[False-{secret}]
+tests/test_wwwserver.py::test_get_path_refuses_outside[True-{secret}]
+tests/test_wwwserver.py::test_get_path_refuses_outside[True-../secret.txt]
+  /home/mscada/pymscada/.venv/lib/python3.13/site-packages/aiohttp/web_protocol.py:535: DeprecationWarning: returning HTTPException object is deprecated (#2415) and will be removed, please raise the exception instead
+    warnings.warn(
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
 ================================ tests coverage ================================
@@ -55,14 +66,14 @@ _______________ coverage: platform linux, python 3.13.5-final-0 ________________
 
 Name                                      Stmts   Miss  Cover   Missing
 -----------------------------------------------------------------------
-src/pymscada/__init__.py                     16      0   100%
+src/pymscada/__init__.py                     15      0   100%
 src/pymscada/__main__.py                      7      7     0%   2-13
-src/pymscada/alarms.py                      281    116    59%   50, 56, 61, 65, 70-71, 80, 84-85, 88, 91-92, 112-113, 129, 134-141, 143, 161-162, 188, 191-192, 194, 196, 198, 200, 210, 229, 259, 272, 297, 311-320, 330-331, 333-373, 391-471
-src/pymscada/bus_client.py                  231     72    69%   28-29, 32-33, 87, 105-106, 132, 142, 156-157, 163-165, 212-215, 220, 232-237, 242, 246, 249-306
+src/pymscada/alarms.py                      281    116    59%   50, 56, 61, 65, 70-71, 80, 84-85, 88, 91-92, 112-113, 129, 134-141, 143, 161-162, 184, 187-188, 190, 192, 194, 196, 206, 225, 255, 268, 293, 307-316, 326-327, 329-369, 387-467
+src/pymscada/bus_client.py                  231     71    69%   28-29, 32-33, 87, 105-106, 142, 156-157, 163-165, 212-215, 220, 232-237, 242, 246, 249-306
 src/pymscada/bus_client_tag.py              415     18    96%   80-84, 166, 170, 602-603, 607, 610-611, 619, 622-626
 src/pymscada/bus_misc.py                     17     12    29%   11-14, 17-24
 src/pymscada/bus_server.py                  224     45    80%   22, 95, 116-117, 124-127, 167-168, 170, 188-189, 199-200, 206-211, 217-222, 229-233, 250-254, 260-264, 269-271, 277-285, 290, 298
-src/pymscada/callout.py                     213     95    55%   40-58, 67, 83, 118, 122-123, 125, 127, 129, 131, 133, 135, 151-152, 154, 176-181, 184, 190, 194-226, 233-235, 239-257, 265-284, 308, 311-317, 342
+src/pymscada/callout.py                     211     94    55%   40-58, 67, 83, 115-116, 118, 120, 122, 124, 126, 128, 144-145, 147, 169-174, 177, 183, 187-219, 226-228, 232-250, 258-277, 301, 304-310, 335
 src/pymscada/checkout.py                     83     83     0%   2-115
 src/pymscada/config.py                       42     13    69%   14-21, 29-30, 33, 35, 56-57
 src/pymscada/console.py                     282    282     0%   2-358
@@ -75,39 +86,36 @@ src/pymscada/graph_constants.py              18      0   100%
 src/pymscada/history.py                     335     26    92%   109-110, 188, 232, 337-338, 346, 378, 381-382, 384, 386, 388, 390, 392, 401, 438-439, 443-444, 455-456, 460-461, 465, 471
 src/pymscada/init_values.py                  48      4    92%   13, 16, 19, 30
 src/pymscada/iodrivers/__init__.py            0      0   100%
-src/pymscada/iodrivers/logix_client.py       52     38    27%   15-27, 31-36, 40-44, 48, 61-68, 72-73, 77-80
-src/pymscada/iodrivers/logix_map.py         102     88    14%   17-38, 46-73, 77-78, 82-88, 92-100, 109-120, 124-126, 130-144
 src/pymscada/iodrivers/modbus_client.py     378     45    88%   60, 98, 144, 198-199, 211, 217-219, 224-225, 234, 264, 269, 274-275, 279, 328-339, 348, 360, 368-369, 386-387, 412-413, 449-450, 453-456, 468-470, 480, 489-491
 src/pymscada/iodrivers/modbus_server.py     284     49    83%   33-34, 64, 92, 99, 119, 132, 141, 145, 150, 160, 172-174, 177, 180, 183-196, 238, 243, 246-250, 255, 258, 261, 264, 268, 277, 280, 283, 286, 289, 293, 301, 309, 315
-src/pymscada/iodrivers/openweather.py       132    116    12%   31-59, 63-88, 94-111, 115-167, 171-192, 197-201, 205-209
+src/pymscada/iodrivers/openweather.py       128    112    12%   31-56, 60-85, 91-108, 112-164, 168-189, 194-198, 202-205
 src/pymscada/iodrivers/piapi_client.py      237    205    14%   17-34, 43-49, 53-55, 59-64, 68-80, 84-88, 92-129, 137-152, 158-189, 193-206, 210-218, 222-235, 239-243, 248-255, 259-269, 273-274, 283-286, 290, 295-303
-src/pymscada/iodrivers/ping_client.py        81     81     0%   2-120
+src/pymscada/iodrivers/ping_client.py        78     78     0%   2-115
 src/pymscada/iodrivers/ping_map.py           26     26     0%   2-43
-src/pymscada/iodrivers/sms.py               222    192    14%   29-47, 50-62, 67-75, 78-90, 93-114, 117-118, 135-153, 156-168, 172-187, 191-206, 209-229, 232-233, 257-301, 305-310, 314, 321, 325-329
-src/pymscada/iodrivers/tds_client.py        205    205     0%   1-262
-src/pymscada/iodrivers/wits_client.py       217    217     0%   1-262
-src/pymscada/iodrivers/witsapi.py           145    126    13%   34-63, 67-88, 92-118, 122-143, 147-166, 170-178, 182-191, 195-197, 201-205
+src/pymscada/iodrivers/sms.py               219    189    14%   29-47, 50-62, 67-75, 78-90, 93-114, 117-118, 135-153, 156-168, 172-187, 191-206, 209-229, 232-233, 256-298, 302-307, 311, 318, 322-325
+src/pymscada/iodrivers/tds_client.py        202    202     0%   1-258
+src/pymscada/iodrivers/wits_client.py       214    214     0%   1-259
+src/pymscada/iodrivers/witsapi.py           142    123    13%   34-61, 65-86, 90-116, 120-141, 145-164, 168-176, 180-189, 193-195, 199-202
 src/pymscada/kalman_filter.py                42      0   100%
 src/pymscada/main.py                         50     50     0%   2-71
 src/pymscada/math.py                        112     43    62%   17, 48, 54-59, 62-69, 75-80, 84-100, 111-115
 src/pymscada/matrix.py                      113      0   100%
 src/pymscada/milp/__init__.py                 0      0   100%
 src/pymscada/milp/kalmanfilter.py            42      3    93%   12, 15, 77
-src/pymscada/milp/main.py                     7      7     0%   1-11
 src/pymscada/milp/matrix.py                 113      8    93%   91, 102-103, 118, 135, 137, 154, 156
 src/pymscada/milp/misc.py                   113     68    40%   29-34, 39-47, 59, 65, 71-76, 119-125, 130-145, 150-170, 175-183, 194-195
 src/pymscada/milp/model.py                  348     30    91%   122-124, 126-128, 169-172, 184-186, 195, 235, 251, 381-390, 395-396, 421, 470-472, 502-503, 523
 src/pymscada/milp/model_hyd.py             1190    172    86%   46-48, 60, 112, 155-177, 200, 202, 230, 255, 295, 348, 375, 381, 397-399, 413, 416, 419-422, 430, 433, 435, 437, 454, 490, 493, 502, 505, 508, 511, 514, 517, 580, 584, 608, 613, 636, 650, 675, 685, 689-691, 747, 754, 758, 821, 838-840, 846, 850, 853, 855-856, 870, 893, 905, 908, 912, 917, 920, 924, 965, 997, 1012, 1023, 1122, 1159-1161, 1163-1164, 1184, 1186, 1193-1200, 1203-1236, 1255, 1271, 1273-1274, 1301-1305, 1308-1337, 1452, 1456, 1466, 1469, 1503-1506, 1554, 1557-1560, 1590, 1592, 1649, 1651, 1653, 1662, 1664, 1707, 1709
 src/pymscada/misc.py                        126     65    48%   13-14, 76-89, 134-148, 153-158, 163-178, 183-203, 208-216
-src/pymscada/module_config.py                56     56     0%   2-358
+src/pymscada/module_config.py                56     56     0%   2-352
 src/pymscada/module_template.py              46     46     0%   2-75
 src/pymscada/mp_control.py                  469    396    16%   42-49, 55-68, 73-86, 91-93, 98-101, 106-109, 114-117, 122-125, 130-149, 159-187, 191-203, 207-208, 213, 220-261, 266-270, 274-285, 288-329, 333-334, 339-347, 352, 356-414, 419-425, 429-432, 437, 441-453, 457-461, 465-477, 481-499, 504-540, 544-616, 625-627, 630-632
-src/pymscada/observer.py                    511    158    69%   28, 31, 34, 37, 84-85, 89-90, 93, 103, 109, 118-132, 135, 138, 141-155, 158, 161, 164-166, 169-171, 196, 202, 208, 214, 244-248, 282-284, 310, 328-333, 336-339, 367-371, 379, 383, 389, 395-396, 418, 422, 458-459, 463-464, 527-530, 593-596, 606-610, 652, 665-690, 699-708, 712-719, 723-730, 733, 737-745
-src/pymscada/opnotes.py                     102     38    63%   32, 35-36, 38, 40, 42, 44, 72-74, 78-96, 105, 115-116, 134-135, 146-147, 161-162, 168-169, 173-174, 191-203
+src/pymscada/observer.py                    508    157    69%   28, 31, 34, 37, 84-85, 89-90, 93, 103, 109, 118-132, 135, 138, 141-155, 158, 161, 164-166, 169-171, 196, 202, 208, 214, 244-248, 282-284, 310, 328-333, 336-339, 367-371, 379, 383, 389, 395-396, 418, 422, 458-459, 463-464, 527-530, 593-596, 606-610, 649, 662-687, 696-705, 709-716, 720-727, 730, 734-741
+src/pymscada/opnotes.py                     102     38    63%   28, 31-32, 34, 36, 38, 40, 68-70, 74-92, 101, 111-112, 130-131, 142-143, 157-158, 164-165, 169-170, 187-199
 src/pymscada/periodic.py                     33      1    97%   34
 src/pymscada/protocol_constants.py           21      0   100%
-src/pymscada/tag.py                         236     64    73%   36, 51, 55, 110, 114-115, 119-120, 130-131, 136, 142, 179, 193-194, 201, 205-222, 227, 232-250, 255, 261-262, 265, 277-278, 285, 295, 305, 311, 313, 321, 328, 342, 346
-src/pymscada/www_server.py                  228    195    14%   18-37, 45, 49, 66-77, 81, 85-97, 112-163, 174-181, 185-197, 201-251, 270-299, 303-307, 311-316, 320-328, 332-345, 349-352, 357-368
+src/pymscada/tag.py                         236     26    89%   36, 51, 55, 130-131, 136, 142, 179, 193-194, 221, 240-241, 261-262, 277-278, 285, 295, 305, 311, 313, 321, 328, 342, 346
+src/pymscada/www_server.py                  234     22    91%   23, 29, 35, 49, 96-97, 245-246, 272-273, 275, 277, 280-281, 283, 285, 287, 303-307, 344
 -----------------------------------------------------------------------
-TOTAL                                      8762   3627    59%
-================== 230 passed, 9 skipped, 1 warning in 43.89s ==================
+TOTAL                                      8582   3261    62%
+================= 258 passed, 8 skipped, 9 warnings in 49.25s ==================

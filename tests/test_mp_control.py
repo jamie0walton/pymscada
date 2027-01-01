@@ -28,10 +28,10 @@ TAGS = {
 
 
 @pytest.fixture(scope='module')
-def mpcontrol():
+def mpcontrol(bus_server):
     """Create Math module but never start it."""
     cfg = safe_load(open('src/pymscada/demo/mp_control.yaml'))
-    cfg['bus_ip'] = None
+    cfg['bus_port'] = bus_server
     yield MPControl(**cfg)
 
 

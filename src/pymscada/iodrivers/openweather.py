@@ -13,7 +13,7 @@ class OpenWeatherClient:
 
     def __init__(
         self,
-        bus_ip: str | None = '127.0.0.1',
+        bus_ip: str = '127.0.0.1',
         bus_port: int = 1324,
         proxy: str | None = None,
         api: dict = {},
@@ -28,11 +28,10 @@ class OpenWeatherClient:
         - times: list of hours ahead to fetch forecast data for
         - units: optional units (standard, metric, imperial)
         """
-        if bus_ip is not None:
-            try:
-                socket.gethostbyname(bus_ip)
-            except socket.gaierror:
-                raise ValueError(f"Invalid bus_ip: {bus_ip}")
+        try:
+            socket.gethostbyname(bus_ip)
+        except socket.gaierror:
+            raise ValueError(f"Invalid bus_ip: {bus_ip}")
         if not isinstance(proxy, str) and proxy is not None:
             raise ValueError("proxy must be a string or None")
         if not isinstance(api, dict):
@@ -40,9 +39,7 @@ class OpenWeatherClient:
         if not isinstance(tags, list):
             raise ValueError("tags must be a list")
 
-        self.busclient = None
-        if bus_ip is not None:
-            self.busclient = BusClient(bus_ip, bus_port, module='OpenWeather')
+        self.busclient = BusClient(bus_ip, bus_port, module='OpenWeather')
         self.proxy = proxy
         self.map_bus = id(self)
         self.tags = {tagname: TagFloat(tagname) for tagname in tags}
@@ -202,8 +199,7 @@ class OpenWeatherClient:
 
     async def start(self):
         """Start bus connection and API polling."""
-        if self.busclient is not None:
-            await self.busclient.start()
+        await self.busclient.start()
         self.handle = asyncio.create_task(self.handle_response())
         self.periodic = Periodic(self.poll, 1.0)
         await self.periodic.start()

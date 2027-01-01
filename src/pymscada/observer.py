@@ -624,11 +624,8 @@ class Observer:
         Connect to bus on bus_ip:bus_port.
 
         Makes connections to Modbus PLCs to read and write data.
-        Event loop must be running.
         """
-        self.busclient = None
-        if bus_ip is not None:
-            self.busclient = BusClient(bus_ip, bus_port, module='Observer')
+        self.busclient = BusClient(bus_ip, bus_port, module='Observer')
         self.model_config = model
         self.model = {}
         self.input_tags = {}
@@ -734,11 +731,10 @@ class Observer:
 
     async def start(self):
         """Start the observer."""
-        if self.busclient is not None:
-            await self.busclient.start()
+        await self.busclient.start()
         for name, config in self.model_config.items():
             self.add_element(name, config)
-        if self.busclient is not None and len(self.input_tags) > 0:
+        if len(self.input_tags) > 0:
             while any(tag.is_none for tag in self.input_tags.values()):
                 await asyncio.sleep(1)
         self.initialise()

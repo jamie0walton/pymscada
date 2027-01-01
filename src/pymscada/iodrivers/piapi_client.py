@@ -277,7 +277,7 @@ class PIWebAPIConnector:
 class PIWebAPIClient:
     """Connect to bus. Map to PI."""
 
-    def __init__(self, bus_ip: str | None = '127.0.0.1', bus_port: int = 1324,
+    def __init__(self, bus_ip: str = '127.0.0.1', bus_port: int = 1324,
                  proxy: str | None = None, api: dict = {}, tags: dict = {}):
         """Set up PI client."""
         self.busclient = BusClient(bus_ip, bus_port, module='PIWebAPIClient')

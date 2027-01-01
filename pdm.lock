@@ -5,7 +5,7 @@
 groups = ["default", "test"]
 strategy = ["inherit_metadata"]
 lock_version = "4.5.0"
-content_hash = "sha256:c52944f8bdbe51f3308d93c7ceb968e65ceeadde843c2b030982059072fe0c98"
+content_hash = "sha256:3cd49a1108ecf8e0e2953940da376cd7cd06aabc73dc82271fb68da586a5dcfd"
 
 [[metadata.targets]]
 requires_python = ">=3.9"
@@ -1127,17 +1127,6 @@ groups = ["test"]
 files = [
     {file = "pycodestyle-2.14.0-py2.py3-none-any.whl", hash = "sha256:dd6bf7cb4ee77f8e016f9c8e74a35ddd9f67e1d5fd4184d86c3b98e07099f42d"},
     {file = "pycodestyle-2.14.0.tar.gz", hash = "sha256:c4b5b517d278089ff9d0abdec919cd97262a3367449ea1c8b49b91529167b783"},
-]
-
-[[package]]
-name = "pycomm3"
-version = "1.2.16"
-requires_python = ">=3.6.1"
-summary = "A Python Ethernet/IP library for communicating with Allen-Bradley PLCs."
-groups = ["default"]
-files = [
-    {file = "pycomm3-1.2.16-py3-none-any.whl", hash = "sha256:88e95c70472154ee32233f76af126526db208830e1e803eb9f621c8bd1d8fcd0"},
-    {file = "pycomm3-1.2.16.tar.gz", hash = "sha256:dda3bd1713614af9d20089f0920195a8ad7922f42b283fe62cf2d256ad2f52c6"},
 ]
 
 [[package]]

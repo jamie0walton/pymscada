@@ -251,7 +251,6 @@ class SMS:
     ) -> None:
         """
         Connect to SMS, only RUT240 at the moment.
-        For testing bus_ip can be None to skip connection.
         ip must be valid and reachable, check.
         """
         try:
@@ -295,9 +294,7 @@ class SMS:
         self.tags = {}
         for info, tagname in info.items():
             self.tags[info] = TagStr(tagname)
-        self.busclient = None
-        if bus_ip is not None:
-            self.busclient = BusClient(bus_ip, bus_port, module='SMS')
+        self.busclient = BusClient(bus_ip, bus_port, module='SMS')
         self.periodic = Periodic(self.periodic_cb, 60.0)
 
     def sms_send_cb(self, tag: TagDict):
@@ -322,8 +319,7 @@ class SMS:
 
     async def start(self):
         """Async startup."""
-        if self.busclient is not None:
-            await self.busclient.start()
+        await self.busclient.start()
         await self.modem.get_modem_info()
         await self.modem.listen_sms()
         await self.periodic.start()

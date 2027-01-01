@@ -40,9 +40,7 @@ class WitsAPIClient:
         if not isinstance(api, dict):
             raise ValueError("api must be a dictionary")
 
-        self.busclient = None
-        if bus_ip is not None:
-            self.busclient = BusClient(bus_ip, bus_port, module='WitsAPI')
+        self.busclient = BusClient(bus_ip, bus_port, module='WitsAPI')
         self.proxy = proxy
         self.tags = {}
         # API configuration
@@ -198,8 +196,7 @@ class WitsAPIClient:
 
     async def start(self):
         """Start bus connection and API polling."""
-        if self.busclient is not None:
-            await self.busclient.start()
+        await self.busclient.start()
         self.handle = asyncio.create_task(self.handle_response())
         self.periodic = Periodic(self.poll, 1.0)
         await self.periodic.start()

@@ -1,6 +1,6 @@
 [project]
 name = "pymscada"
-version = "0.2.14"
+version = "0.2.15b0"
 description = "Shared tag value SCADA with python backup and Angular UI"
 authors = [
     {name = "Jamie Walton", email = "jamie@walton.net.nz"},
@@ -11,7 +11,6 @@ dependencies = [
     "pymscada-html>=0.2.10",  # www_server
     "PyJWT==1.7.1",
     "cryptography>=43.0.3",
-    "pycomm3==1.2.16",        # deprecate as no longer maintained
     "zstandard>=0.25.0",
 ]
 requires-python = ">=3.9"

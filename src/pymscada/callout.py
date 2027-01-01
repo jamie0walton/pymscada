@@ -93,8 +93,8 @@ class Callout:
 
     def __init__(
         self,
-        bus_ip: str | None = '127.0.0.1',
-        bus_port: int | None = 1324,
+        bus_ip: str = '127.0.0.1',
+        bus_port: int = 1324,
         rta_tag: str = '__callout__',
         alarms_tag: str | None = None,
         sms_send_tag: str | None = None,
@@ -109,22 +109,15 @@ class Callout:
 
         Monitor alarms via alarms_tag and manage callout messages to callees
         based on configured delays and area filters.
-
-        Event loop must be running.
-
-        For testing only: bus_ip can be None to skip connection.
         """
-        if bus_ip is None:
-            logging.warning('Callout has bus_ip=None, only use for testing')
-        else:
-            try:
-                socket.gethostbyname(bus_ip)
-            except socket.gaierror as e:
-                raise ValueError(f'Cannot resolve IP/hostname: {e}')
-            if not isinstance(bus_port, int):
-                raise TypeError('bus_port must be an integer')
-            if not 1024 <= bus_port <= 65535:
-                raise ValueError('bus_port must be between 1024 and 65535')
+        try:
+            socket.gethostbyname(bus_ip)
+        except socket.gaierror as e:
+            raise ValueError(f'Cannot resolve IP/hostname: {e}')
+        if not isinstance(bus_port, int):
+            raise TypeError('bus_port must be an integer')
+        if not 1024 <= bus_port <= 65535:
+            raise ValueError('bus_port must be between 1024 and 65535')
         if not isinstance(rta_tag, str) or not rta_tag:
             raise ValueError('rta_tag must be a non-empty string')
         if alarms_tag is None:

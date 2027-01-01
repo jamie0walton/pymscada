@@ -620,7 +620,7 @@ class MPAnalyser:
 class MPControl:
     """Connect to bus, run Model Predictive Control."""
 
-    def __init__(self, bus_ip: str | None = '127.0.0.1', bus_port: int = 1324,
+    def __init__(self, bus_ip: str = '127.0.0.1', bus_port: int = 1324,
                  **kwargs):
         self.busclient = BusClient(bus_ip, bus_port, module='MP Control')
         self.runner = None

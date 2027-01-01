@@ -99,12 +99,8 @@ class PingClient:
                  tags: dict = {}) -> None:
         """
         Connect to bus on bus_ip:bus_port, ping a list.
-
-        Event loop must be running.
         """
-        self.busclient = None
-        if bus_ip is not None:
-            self.busclient = BusClient(bus_ip, bus_port, module='Ping Client')
+        self.busclient = BusClient(bus_ip, bus_port, module='Ping Client')
         self.mapping = PingMaps(tags)
         self.pinger = PingClientConnector(mapping=self.mapping)
 
@@ -115,6 +111,5 @@ class PingClient:
 
     async def start(self):
         """Start bus connection and PLC polling."""
-        if self.busclient is not None:
-            await self.busclient.start()
+        await self.busclient.start()
         await self.pinger.start()

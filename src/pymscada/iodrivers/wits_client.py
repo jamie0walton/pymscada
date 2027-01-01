@@ -251,12 +251,9 @@ class WITSClient:
     def __init__(self, bus_ip: str = '127.0.0.1', bus_port: int = 1324,
                  **kwargs) -> None:
         self.config = kwargs
-        self.busclient = None
-        if bus_ip is not None:
-            self.busclient = BusClient(bus_ip, bus_port, module='WITS Client')
+        self.busclient = BusClient(bus_ip, bus_port, module='WITS Client')
 
     async def start(self):
-        if self.busclient is not None:
-            await self.busclient.start()
+        await self.busclient.start()
         self.connection = WITSConnector(**self.config)
         await self.connection.start()

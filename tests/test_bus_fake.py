@@ -57,3 +57,18 @@ async def test_bus_echo(bus_echo, connect):
     data = bytes([TYPE.JSON]) + json.dumps({'data': 123}).encode()
     bus_client.write(COMMAND.SET, out_id, data)
     assert await bus_client.expects(in_id, {'data': 123})
+
+
+@pytest.mark.asyncio
+async def test_bus_echo_rta(bus_echo, connect):
+    """An RTA to rta_tag is answered on rta_tag."""
+    await bus_echo({'rta': 'rta_tag'})
+    bus_client = await connect()
+    tag_id = await bus_client.get_id(b'rta_tag')
+    bus_client.write(COMMAND.SUB, tag_id, b'')
+    assert decode_json((await bus_client.read())[2]) == {}
+    request = {'__rta_id__': 123, 'action': 'GET'}
+    data = bytes([TYPE.JSON]) + json.dumps(request).encode()
+    bus_client.write(COMMAND.RTA, tag_id, data)
+    assert await bus_client.expects(
+        tag_id, {'__rta_id__': 123, 'data': request})

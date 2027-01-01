@@ -179,10 +179,6 @@ class Alarms:
 
         Open an Alarms table, creating if necessary. Provide additions
         and history requests via the rta_tag.
-
-        Event loop must be running.
-
-        For testing only: bus_ip can be None to skip connection.
         """
         if db is None:
             raise SystemExit('Alarms db must be defined')

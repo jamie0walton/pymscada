@@ -2,7 +2,7 @@
 history/
 tmp/
 nohup.out
-current_plan.md
+report.warnings
 *.sqlite
 
 # Byte-compiled / optimized / DLL files
