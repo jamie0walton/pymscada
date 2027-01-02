@@ -152,16 +152,16 @@ class WitsAPIClient:
                 if 'RTD' in data[time_s]:
                     value, _ = data[time_s]['RTD']
                     if True or time_us > tags[realtime].time_us:
-                        tags[realtime].value = value, time_us
-                        tags[tagname].value = value, time_us
+                        tags[realtime].set_value(float(value), time_us)
+                        tags[tagname].set_value(float(value), time_us)
                 if 'PRSS' in data[time_s]:
                     value, _ = data[time_s]['PRSS']
-                    tags[forecast].value = value, time_us
-                    tags[tagname].value = value, time_us
+                    tags[forecast].set_value(float(value), time_us)
+                    tags[tagname].set_value(float(value), time_us)
                 elif 'PRSL' in data[time_s]:
                     value, _ = data[time_s]['PRSL']
-                    tags[forecast].value = value, time_us
-                    tags[tagname].value = value, time_us
+                    tags[forecast].set_value(float(value), time_us)
+                    tags[tagname].set_value(float(value), time_us)
 
     async def handle_response(self):
         """Handle responses from the API."""

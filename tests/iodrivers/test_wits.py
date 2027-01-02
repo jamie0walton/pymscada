@@ -3,7 +3,7 @@ import os
 import pytest
 import time
 from pymscada.iodrivers.witsapi import WitsAPIClient
-from pymscada.tag import Tag
+from pymscada.bus_client_tag import TagFloat
 
 BUS_ID = 999
 
@@ -30,12 +30,12 @@ async def test_wits_api(bus_server):
     }
     values = []
 
-    def callback(tag: Tag):
+    def callback(tag: TagFloat):
         values.append((tag.value, tag.time_us, tag.from_bus))
 
-    tag = Tag('MAT1101', float)
-    tag.add_callback(callback, BUS_ID)
     client = WitsAPIClient(bus_port=bus_server, api=api_config)
+    tag = TagFloat('MAT1101')
+    tag.add_callback(callback, BUS_ID)
     try:
         await client.start()
         t0 = int(time.time()* 1000000)

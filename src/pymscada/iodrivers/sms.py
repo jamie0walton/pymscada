@@ -100,7 +100,7 @@ class RUT240:
             sms = {'sms_number': number, 'sms_message': message}
             if message[:2].upper() == 'IN':
                 tag = self.tags['__default__']
-                reply = tag.value if tag.value is not None else '__default__'
+                reply = '__default__' if tag.is_none else tag.value
                 asyncio.create_task(self.send_sms(number, reply))
                 return web.Response(text='OK', status=200)
             if self.recv_cb is not None:
@@ -216,7 +216,7 @@ class RUT241:
                 logging.warning(f"not str {data}")
             elif text[:2].upper() == 'IN':
                 tag = self.tags['__default__']
-                reply = tag.value if tag.value is not None else '__default__'
+                reply = '__default__' if tag.is_none else tag.value
                 asyncio.create_task(self.send_sms(number, reply))
             elif self.recv_cb is not None:
                 self.recv_cb({'sms_number': number, 'sms_message': text})
@@ -275,6 +275,7 @@ class SMS:
             raise ValueError('password is required')
         if not isinstance(listen_port, int):
             raise TypeError('listen_port must be an integer')
+        self.busclient = BusClient(bus_ip, bus_port, module='SMS')
         if modem == 'rut240':
             self.modem = RUT240(ip=modem_ip, username=username,
                                 password=password, port=listen_port,
@@ -294,12 +295,11 @@ class SMS:
         self.tags = {}
         for info, tagname in info.items():
             self.tags[info] = TagStr(tagname)
-        self.busclient = BusClient(bus_ip, bus_port, module='SMS')
         self.periodic = Periodic(self.periodic_cb, 60.0)
 
     def sms_send_cb(self, tag: TagDict):
         """Handle SMS messages from the modem."""
-        if tag.value is None:
+        if tag.is_none:
             return
         number = tag.value['number']
         message = tag.value['message']

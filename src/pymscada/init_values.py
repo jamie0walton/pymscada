@@ -31,7 +31,10 @@ class Tags:
             standardise_tag_info(tagname, info)
             value_type = TYPES[info['type']]
             init_type = type(info['init'])
-            if init_type is not value_type:
+            if value_type is float and init_type is int:
+                self.tags[tagname] = new_tag(tagname, info['type'])
+                self.init[tagname] = info['init']
+            elif  value_type is not init_type:
                 logging.warning(f'{tagname} init value type is '
                                 f'{init_type} not {value_type}')
             else:

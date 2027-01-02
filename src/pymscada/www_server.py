@@ -7,9 +7,9 @@ from struct import pack, unpack_from
 import socket
 import time
 from pymscada.bus_client import BusClient
-from pymscada.bus_client_tag import TagDict, new_tag
+from pymscada.bus_client_tag import TagTyped, TagBytes, TagDict, TYPES, \
+    new_tag
 import pymscada.protocol_constants as pc
-from pymscada.tag import Tag, TYPES
 from pymscada_html import get_html_file
 
 
@@ -42,7 +42,7 @@ class Interface():
 
     def __init__(self, tagname: str) -> None:
         """Return path tagname for rta requests."""
-        self.tag = Tag(tagname, dict)
+        self.tag = TagDict(tagname)
 
     def ask(self, message):
         """Process the message."""
@@ -60,7 +60,7 @@ class WSHandler():
     ids = set(range(1, 1000))
 
     def __init__(self, ws: web.WebSocketResponse, pages: dict,
-                 tag_info: dict[str, Tag], do_rta, interface: Interface,
+                 tag_info: dict[str, dict], do_rta, interface: Interface,
                  config: dict, ip: str):
         """Create callbacks to monitor tag values."""
         self.ws = ws
@@ -68,8 +68,8 @@ class WSHandler():
         self.pages = pages
         self.tag_info = tag_info
         self.config = config
-        self.tag_by_id: dict[int, Tag] = {}
-        self.tag_by_name: dict[str, Tag] = {}
+        self.tag_by_id: dict[int, TagTyped] = {}
+        self.tag_by_name: dict[str, TagTyped] = {}
         self.queue = asyncio.Queue()
         self.do_rta = do_rta
         self.rta_id = self.ids.pop()
@@ -96,7 +96,7 @@ class WSHandler():
         except ConnectionError as e:
             logging.warning(f'{self.rta_id}: send queue closed {e}')
 
-    def publish(self, tag: Tag):
+    def publish(self, tag: TagTyped):
         """
         Prepare message for web client.
 
@@ -169,7 +169,7 @@ class WSHandler():
                 }
             }))
 
-    def notify_id(self, tag: Tag):
+    def notify_id(self, tag: TagTyped):
         """Must be done here."""
         logging.info(f'{self.rta_id}: send id to browser for {tag.name}')
         self.tag_info[tag.name]['id'] = tag.id
@@ -188,12 +188,16 @@ class WSHandler():
             if tagname not in self.tag_info:
                 logging.warning(f'{self.rta_id}: no {tagname} in tag_info')
                 return
-            tag = Tag(tagname, TYPES[self.tag_info[tagname]['type']])
+            tagtype = self.tag_info[tagname]['type']
+            if tagtype == 'bytes':
+                tag = TagBytes(tagname)
+            else:
+                tag = new_tag(tagname, tagtype)
         if tag.id is None:
             tag.add_callback_id(self.notify_id)
         else:
             self.notify_id(tag)
-            if tag.value is not None:
+            if not tag.is_none:
                 self.publish(tag)
 
     async def connection_active(self):
@@ -219,12 +223,13 @@ class WSHandler():
                     if tag is None:
                         logging.warning(f'{self.rta_id}: set {tagname} '
                                         'rejected, not subscribed')
+                    elif type(value) is int and tag.type is float:
+                        tag.set_value(float(value), time_us, bus)
+                    elif type(value) != tag.type:
+                        logging.warning(f'{self.rta_id}: set {tagname} '
+                                        f'rejected, not {tag.type.__name__}')
                     else:
-                        try:
-                            tag.value = value, time_us, bus
-                        except TypeError as e:
-                            logging.warning(f'{self.rta_id}: set {tagname} '
-                                            f'rejected, {e}')
+                        tag.set_value(value, time_us, bus)
                 elif action == 'rta':  # pc.CMD_RTA
                     if 'File' in value:
                         file = await anext(self.ws)

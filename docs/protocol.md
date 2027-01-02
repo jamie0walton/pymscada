@@ -10,7 +10,7 @@ connection to the bus server.
 
 TagTyped: All communication between processes is via by exception value updates
 of tag values and timestamps that are set by a bus client and sent to all
-subscribing bus clients for each tag. The untyped Tag class is deprecated.
+subscribing bus clients for each tag.
 
 ## Packet format
 

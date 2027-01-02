@@ -6,7 +6,6 @@ import json
 import time
 import logging
 from struct import unpack
-from pymscada.tag import Tag
 from pymscada.bus_client_tag import TagTyped, TagBytes
 import pymscada.protocol_constants as pc
 
@@ -50,16 +49,16 @@ class BusClient:
         self.module = module
         self.reader = None
         self.writer = None
-        self.to_get_id: dict[str, Tag | TagTyped] = {}
-        self.to_publish: dict[str, Tag | TagTyped] = {}
-        self.tag_by_id: dict[int, Tag | TagTyped] = {}
-        self.tag_by_name: dict[str, Tag | TagTyped] = {}
+        self.to_get_id: dict[str, TagTyped] = {}
+        self.to_publish: dict[str, TagTyped] = {}
+        self.tag_by_id: dict[int, TagTyped] = {}
+        self.tag_by_name: dict[str, TagTyped] = {}
         self.rta_handlers: dict[str, Callable] = {}
         self.pending = {}
         TagTyped.set_bus_callback(self.add_tag)
         self.history_tag: TagBytes | None = None
 
-    def publish(self, tag: Tag | TagTyped):
+    def publish(self, tag: TagTyped):
         """
         Update bus server with tag value change.
 
@@ -106,7 +105,7 @@ class BusClient:
                 logging.error(f'{self.module}: write {e}  cmd={command} '
                               f'tag_id={tag_id} size={size}')
 
-    def add_tag(self, tag: Tag | TagTyped):
+    def add_tag(self, tag: TagTyped):
         """Add the new tag and get the tag's bus ID."""
         tag.add_callback(self.publish, id(self))
         self.tag_by_name[tag.name] = tag
@@ -128,14 +127,10 @@ class BusClient:
             self.write(pc.COMMAND.ID, 0, 0, tag.name.encode())
         self.to_get_id = {}
         logging.warning(f'connected {self.addr} {self.port}')
-        for tag in Tag.get_all_tags().values():
-            self.add_tag(tag)
-        Tag.set_notify(self.add_tag)
 
     async def close_connection(self):
         """Close connection and remove callbacks."""
         logging.warning(f'closed/ing connection {self.addr}')
-        Tag.del_notify()
         for tag in self.tag_by_name.values():
             tag.del_callback(self.publish)
         if self.writer is None:

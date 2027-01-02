@@ -1,8 +1,8 @@
-# Tag class
+# TagTyped classes
 #### [Previous](./module_list.md) [Up](./README.md) [Next](./modbus_plc_demo.md)
 
 ## Overview
-```pymscada``` is based on sharing ```Tag``` values across processes. Tags can be read
+```pymscada``` is based on sharing ```TagTyped``` values across processes. Tags can be read
 and written anywhere, with values transparently passed through the message bus.
 Code can be triggered by value changes through callbacks, and Tags are not restricted to
 one process.
@@ -12,11 +12,12 @@ Each module runs as a separate process with access to Tags via the bus:
 
 - ```BusServer``` runs in the bus module, maintaining the last value and time of every tag
 - ```BusClient``` connects to the bus, publishes and subscribes to tag values
-- ```Tag``` objects provide local access to shared values with callback mechanisms
+- ```TagTyped``` subclass objects provide local access to shared values with callback
+  mechanisms
 
 ## Data Flow and Callbacks
 
-Note that Tag methods can be called by co-routines but CANNOT callback a co-routine.
+Note that TagTyped methods can be called by co-routines but CANNOT callback a co-routine.
 
 ### Tag Value Update Flow
 1. Tag value changes - set by any process
@@ -33,7 +34,7 @@ Note that Tag methods can be called by co-routines but CANNOT callback a co-rout
 tag.add_callback(self.handle_value_change)
 
 # Callback function signature
-def handle_value_change(self, tag: Tag):
+def handle_value_change(self, tag: TagTyped):
     # tag.value - the new value
     # tag.name - the tag name
     # tag.time_us - timestamp in microseconds
@@ -86,13 +87,16 @@ Examples: Database queries, file operations, configuration changes, large data t
 ## Tag Properties
 
 ### Value Types
-```value``` may be any of:
-- float, int, string - Basic data types
-- multi - State variable (displayed as text, handled as integer)
-- list and dict - Complex data structures
-- bytes - For large values (see Big Values section)
+Each type has its own class:
+- ```TagFloat```, ```TagInt```, ```TagStr``` - Basic data types
+- ```TagInt``` with ```multi``` - State variable (displayed as text, handled as integer)
+- ```TagList``` and ```TagDict``` - Complex data structures
+- ```TagBytes``` - For large values (see Big Values section)
 
 Note: Don't use anything that needs pickling.
+
+A tag can only be created after a ```BusClient``` exists. Reading ```value``` before
+it is set exits, check ```is_none``` first.
 
 ### Setting Values
 ```python
@@ -100,10 +104,10 @@ Note: Don't use anything that needs pickling.
 tag.value = 42
 
 # With timestamp (microseconds), bus_id auto-set
-tag.value = (42, 1640995200000000)
+tag.set_value(42, 1640995200000000)
 
 # With timestamp and bus_id
-tag.value = (42, 1640995200000000, bus_id)
+tag.set_value(42, 1640995200000000, bus_id)
 ```
 
 ## Methods
@@ -118,7 +122,7 @@ Requirements:
 
 Example:
 ```python
-def status_changed(self, tag: Tag):
+def status_changed(self, tag: TagStr):
     if tag.value == 'Running':
         self.start_process()
     elif tag.value == 'Stopped':

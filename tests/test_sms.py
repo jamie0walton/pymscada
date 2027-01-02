@@ -5,7 +5,7 @@ import os
 import socket
 import pytest
 from pymscada.iodrivers.sms import SMS, RUT241
-from pymscada.tag import Tag
+from pymscada.bus_client_tag import TagDict
 
 
 # set your username, password and phone number in the environment
@@ -79,22 +79,22 @@ async def test_sms_send_recv(env, bus_server):
     finally:
         sock.close()
 
-    def callback(tag: Tag):
+    def callback(tag: TagDict):
         nonlocal data
         data = tag.value
         event.set()
 
-    send = Tag('send', dict)
-    recv = Tag('recv', dict)
-    recv.add_callback(callback, BUS_ID)
     sms = SMS(bus_port=bus_server,
               sms_send_tag='send',
               sms_recv_tag='recv',
               modem=env['modem'], modem_ip=env['modem_ip'],
               username=env['username'], password=env['password'],
               listen_port=env['listen_port'])
+    send = TagDict('send')
+    recv = TagDict('recv')
+    recv.add_callback(callback, BUS_ID)
     await sms.start()
-    send.value = ({
+    send.set_value({
         'number': env['phone'],
         'message': f'Hi {datetime.now().strftime("%H:%M:%S")}'
     }, 1234, BUS_ID)

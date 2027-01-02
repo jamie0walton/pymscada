@@ -12,7 +12,6 @@ from pymscada.iodrivers.witsapi import WitsAPIClient
 from pymscada.misc import find_nodes, ramp, bid_period, bid_time
 from pymscada.math import Math
 from pymscada.periodic import Periodic
-from pymscada.tag import Tag
 
 __all__ = [
     'BusServer',
@@ -28,5 +27,4 @@ __all__ = [
     'find_nodes', 'ramp', 'bid_period', 'bid_time',
     'Math',
     'Periodic',
-    'Tag',
 ]
